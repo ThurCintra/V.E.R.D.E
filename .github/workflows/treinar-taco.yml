@@ -43,9 +43,9 @@ jobs:
       - name: Preparar o que faltar
         if: steps.taco.outputs.cache-hit != 'true' || steps.material.outputs.cache-hit != 'true'
         run: |
-          sudo apt-get update && xargs -a packages.txt sudo apt-get install -y
-          pip install uv
-          uv pip install --system -r app/requirements.txt
+          sudo apt-get update && sudo apt-get install -y libgl1 libglib2.0-0
+          pip install uv && uv pip install --system torch torchvision --index-url https://download.pytorch.org/whl/cpu
+          uv pip install --system -r requirements.txt
           python .github/scripts/train_taco.py --so-dados
       # Salvos logo aqui: com o cache automático, uma falha mais adiante jogaria fora o trabalho de preparar
       - if: steps.taco.outputs.cache-hit != 'true'
@@ -74,9 +74,9 @@ jobs:
           python-version: "3.12"
       - name: Dependências
         run: |
-          sudo apt-get update && xargs -a packages.txt sudo apt-get install -y
-          pip install uv
-          uv pip install --system -r app/requirements.txt
+          sudo apt-get update && sudo apt-get install -y libgl1 libglib2.0-0
+          pip install uv && uv pip install --system torch torchvision --index-url https://download.pytorch.org/whl/cpu
+          uv pip install --system -r requirements.txt
       - uses: actions/cache/restore@v4
         with:
           path: datasets/taco_cenas

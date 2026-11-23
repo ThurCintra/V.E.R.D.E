@@ -34,9 +34,9 @@ jobs:
 
       - name: Dependências
         run: |
-          sudo apt-get update && xargs -a packages.txt sudo apt-get install -y
-          pip install uv
-          uv pip install --system -r app/requirements.txt
+          sudo apt-get update && sudo apt-get install -y libgl1 libglib2.0-0
+          pip install uv && uv pip install --system torch torchvision --index-url https://download.pytorch.org/whl/cpu
+          uv pip install --system -r requirements.txt
 
       - name: Fotos do TACO (guardadas entre execuções)
         uses: actions/cache@v4
