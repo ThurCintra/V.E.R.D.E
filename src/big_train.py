@@ -163,7 +163,15 @@ def run(
     resume: bool = False,
     swap: bool = True,
     complete: bool = False,
+    device: str | int | None = None,
+    reference: Path | None = None,
 ) -> dict:
+    """``device``: None usa a GPU se houver (Kaggle, Colab), senão a CPU. ``reference``: o modelo com que o novo é
+    comparado (padrão: o que está em uso neste computador)."""
+    if device is None:
+        import torch
+
+        device = 0 if torch.cuda.is_available() else "cpu"
     trashnet = prepare_trashnet()
     if complete:
         missing = [d for d in (MATERIAL_DIR / "info.json", TACO_CROPS_DIR / "train", TACO_CROPS_TEST_DIR / "test")
@@ -189,7 +197,7 @@ def run(
     else:
         work = build_dataset(WORK_DIR, sources, train_items, holdout)
         candidate = train_classifier(
-            work, base, epochs=epochs, imgsz=224, batch=batch, device="cpu", output=WORK_DIR.parent / "candidato_grande.pt",
+            work, base, epochs=epochs, imgsz=224, batch=batch, device=device, output=WORK_DIR.parent / "candidato_grande.pt",
             name=RUN_NAME, optimizer="AdamW", lr0=0.001, cos_lr=True, patience=patience, dropout=0.1, fraction=fraction,
         )
 
@@ -201,7 +209,7 @@ def run(
     if complete:
         tests["TACO"] = labeled_images(TACO_CROPS_TEST_DIR / "test")
     tests["correções"] = holdout
-    current = paths.active_material_model()
+    current = Path(reference) if reference else paths.active_material_model()
     others = {"repositorio": paths.MATERIAL_MODEL} if current != paths.MATERIAL_MODEL else None
     accepted, message, scores = compare(current, candidate, tests, others)
     if accepted and swap:
@@ -215,7 +223,9 @@ def run(
         "ts": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "tipo": "treino_completo" if complete else "treino_grande",
         "accepted": accepted and swap,
+        "recommended": accepted,
         "message": message,
+        "candidate": str(candidate),
         "base": Path(base).name,
         "epochs": epochs,
         "fraction": fraction,

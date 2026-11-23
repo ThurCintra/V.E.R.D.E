@@ -205,12 +205,21 @@ def train(work: Path, epochs: int = 8) -> dict:
     report["recomendado"] = t["novo"] >= t["atual"] - 0.02 and (not holdout or c["novo"] >= c["atual"])
     (work / "relatorio.json").write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
 
+    upload_candidate(work / MODEL_FILE, report, "candidato do treino semanal")
+    return report
+
+
+def upload_candidate(model: Path, report: dict, message: str = "candidato") -> None:
+    """Manda um modelo e o relatório dele para ``candidato/`` no repositório de modelo (para você aprovar com o
+    workflow *Aprovar o modelo do site*). Usado pelo treino semanal e pelo notebook do Kaggle."""
+    from huggingface_hub import HfApi
+
     api = HfApi(token=_token())
     api.create_repo(model_repo(), repo_type="model", private=True, exist_ok=True)
-    for name in (MODEL_FILE, "relatorio.json"):
-        api.upload_file(path_or_fileobj=str(work / name), path_in_repo=f"candidato/{name}", repo_id=model_repo(),
-                        commit_message="candidato do treino semanal")
-    return report
+    api.upload_file(path_or_fileobj=str(model), path_in_repo=f"candidato/{MODEL_FILE}", repo_id=model_repo(),
+                    commit_message=message)
+    api.upload_file(path_or_fileobj=json.dumps(report, ensure_ascii=False, indent=2).encode("utf-8"),
+                    path_in_repo="candidato/relatorio.json", repo_id=model_repo(), commit_message=message)
 
 
 def approve() -> str:

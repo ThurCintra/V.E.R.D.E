@@ -48,6 +48,30 @@ def test_limite_por_sessao(monkeypatch):
     assert uploader.send(crop, "Papel", "Metal", "cup", {}, "outra", wait=True)  # outra sessão tem o seu limite
 
 
+def test_candidato_vai_para_a_pasta_candidato(monkeypatch, tmp_path):
+    import huggingface_hub
+
+    calls = []
+
+    class Api:
+        def __init__(self, token=None):
+            pass
+
+        def create_repo(self, repo_id, repo_type, private, exist_ok):
+            calls.append(("repo", repo_id, private))
+
+        def upload_file(self, path_or_fileobj, path_in_repo, repo_id, commit_message):
+            calls.append(("arquivo", path_in_repo))
+
+    monkeypatch.setattr(huggingface_hub, "HfApi", Api)
+    monkeypatch.setenv("HF_MODEL_REPO", "alguem/verde-modelo")
+    model = tmp_path / "m.pt"
+    model.write_bytes(b"pesos")
+    community.upload_candidate(model, {"recommended": True})
+    assert calls == [("repo", "alguem/verde-modelo", True), ("arquivo", "candidato/material_cls.pt"),
+                     ("arquivo", "candidato/relatorio.json")]
+
+
 def item(correct, predicted="Plástico", label="bottle", session="a", probs=None):
     return {"correct": correct, "predicted": predicted, "label": label, "session": session, "image": f"{session}.jpg",
             "probs": probs or {"Plástico": 0.7, "Vidro": 0.2, "Metal": 0.1}}
