@@ -1,3 +1,5 @@
+<p align="center"><img src="app/static/icone.svg" width="96" alt="Marca do V.E.R.D.E.: as 5 lixeiras da coleta seletiva em leque"></p>
+
 # V.E.R.D.E.
 
 **Detector de resíduos recicláveis.**
@@ -135,6 +137,36 @@ Docker, como um Space do Hugging Face (que passou a exigir o plano PRO para Dock
 `docker compose` (veja *Deploy com Docker*). `WASTE_PUBLIC=1` liga o modo site público em outro servidor;
 `WASTE_PUBLIC=0` desliga.
 
+### Aprendendo com os visitantes (semiautomático, Hugging Face)
+
+O site pode aprender com as correções de quem o usa, com você aprovando cada modelo novo (`src/community.py`):
+
+1. **Doação com consentimento:** quem marca *Doar o que eu corrigir* manda, a cada correção, só o recorte do objeto
+   (sem a foto inteira e sem metadados) e o que o modelo tinha achado, para um dataset **privado** do Hugging Face.
+   No máximo 30 por visitante, por sessão.
+2. **Toda segunda-feira** o workflow *Treinar com as correções do site* fica só com as correções confiáveis (as
+   confirmações, as que escolhem a 2ª opção do modelo, ou as que 2 visitantes diferentes repetiram para o mesmo tipo
+   de objeto), re-treina o classificador e mostra no resumo da execução o acerto antes e depois. O candidato vai para
+   `candidato/` no repositório de modelo do Hugging Face; o site não muda.
+3. **Você aprova** rodando *Aprovar o modelo do site* (aba Actions → Run workflow, marcando a confirmação). O site
+   usa o modelo aprovado na próxima vez que reiniciar; o anterior fica em `anterior/`. Nada disso faz commit no
+   GitHub.
+
+Para ligar, crie no Hugging Face (huggingface.co, conta gratuita):
+
+- um **dataset privado** (ex.: `seu-usuario/verde-correcoes`) e um **modelo privado** (ex.: `seu-usuario/verde-modelo`);
+- um **token de acesso** (Settings → Access Tokens → *Fine-grained*) com permissão de escrita só nesses dois
+  repositórios.
+
+E configure:
+
+| Onde | O quê |
+| --- | --- |
+| Streamlit Cloud → seu app → Settings → Secrets | `HF_TOKEN = "..."`, `HF_DATASET_REPO = "seu-usuario/verde-correcoes"`, `HF_MODEL_REPO = "seu-usuario/verde-modelo"` |
+| GitHub → Settings → Secrets and variables → Actions | segredo `HF_TOKEN`; variáveis `HF_DATASET_REPO` e `HF_MODEL_REPO` |
+
+Sem essa configuração, o site funciona como antes e não envia nada.
+
 ## Como rodar (código-fonte)
 
 Dentro da pasta do projeto, um comando só. Na primeira vez ele cria o ambiente, instala as dependências
@@ -194,11 +226,11 @@ foto/quadro ─► 1. Detecção espacial ──────► 2. Especialista 
                                              40% forma + 60% textura
 ```
 
-| Modo (painel de calibração) | Estágios | Para quê |
-| --- | --- | --- |
-| ⚡ Rápido | 1 | vídeo ao vivo num PC simples |
-| 🎯 Alta precisão (padrão) | 1 + 2 | uso geral |
-| 🔬 Ultra precisão | 1 + 2 + Deep Scan | quando errar custa caro; objetos duvidosos ganham segunda análise com justificativa |
+| Onde | Estágios |
+| --- | --- |
+| Fotos no dashboard | 1 + 2, e Deep Scan nos itens duvidosos (automático) |
+| Vídeo e câmera contínua | 1 + 2 + rastreamento |
+| API e linha de comando | `WASTE_MODE`: `rapido` (1), `alta` (1 + 2, padrão) ou `ultra` (1 + 2 + Deep Scan) |
 
 - **Estágio 1** (`src/detector.py`): o YOLOv8 do COCO acha garrafas, copos, comida e talheres, e o detector de uma
   classe só treinado no TACO (`models/residuos_taco.pt`) acrescenta o que o COCO não conhece (latas, embalagens,
@@ -573,20 +605,21 @@ Servem para acompanhar tendências, não como medição. Ajuste `FACTORS` e `COC
 
 ## Dashboard
 
-Menu no topo com quatro páginas, pensado para quem nunca usou o sistema:
+Menu no topo com três páginas, pensado para quem nunca usou o sistema. **Não há nada para configurar**: o motor
+usa sempre os ajustes que mais acertaram nos testes, decide sozinho se a foto é de um objeto ou de vários e confere
+de novo, com calma, os itens em que ficou em dúvida (Deep Scan).
 
-- **📷 Analisar**: envie uma foto ou vídeo, tire uma foto com a câmera, ou deixe uma câmera analisando sem parar.
-  Cada item ganha um número e a cor da lixeira; um cartão grande diz em qual lixeira colocar ("Lixeira
-  VERMELHA"). Errou? Toque na categoria certa do item: a correção fica guardada. **Registrar no meu impacto**
-  soma os itens ao histórico. Há uma foto de exemplo para experimentar sem ter nada à mão.
-- **🌳 Meu impacto**: CO₂, energia e água poupados, com comparações do dia a dia (km sem carro, dias de energia
+- **Analisar**: envie uma foto ou vídeo, tire uma foto com a câmera, ou deixe uma câmera analisando sem parar.
+  Primeiro vem a resposta, "Onde jogar" (um cartão por lixeira, com a cor dela), e o botão **Registrar no meu
+  impacto**. Embaixo, a lista dos itens, cada um com a certeza e um botão **Corrigir**: a correção fica guardada e
+  ensina o sistema. Há uma foto de exemplo para experimentar sem ter nada à mão.
+- **Meu impacto**: CO₂, energia e água poupados, com comparações do dia a dia (km sem carro, dias de energia
   de uma casa, banhos), gráficos por dia e por lixeira, e relatório em PDF ou planilha CSV.
-- **🎓 Ensinar o sistema**: quantos exemplos você já corrigiu e o botão de re-treino.
-- **⚙️ Configurações**: sensibilidade (Detectar mais / Equilibrada / Só com certeza), detalhes técnicos e
-  casos duvidosos para baixar.
+- **Ensinar o sistema**: quantos exemplos você já corrigiu e o botão de re-treino. Em *Para quem quer ir além*, os
+  casos duvidosos para baixar e os modelos em uso.
 
-As escolhas ficam salvas em `storage/configuracoes.json`. O visual (cores, cantos, menu) está em
-`.streamlit/config.toml` e no CSS de `app/ui.py`; cada página fica em `app/views/`.
+O visual (cores, cantos, menu) está em `.streamlit/config.toml` e no CSS de `app/ui.py`; cada página fica em
+`app/views/`.
 
 ## API REST
 

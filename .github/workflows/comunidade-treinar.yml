@@ -1,0 +1,35 @@
+# Treina um candidato com as correções que os visitantes do site doaram (Hugging Face) e mostra o antes e depois no
+# resumo da execução. Não muda o site: para pôr o candidato em uso, rode "Aprovar o modelo do site".
+#
+# Precisa, em Settings → Secrets and variables → Actions:
+#   - segredo HF_TOKEN: token do Hugging Face com escrita nos dois repositórios
+#   - variáveis HF_DATASET_REPO (ex.: usuario/verde-correcoes) e HF_MODEL_REPO (ex.: usuario/verde-modelo)
+name: Treinar com as correções do site
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 9 * * 1"  # toda segunda-feira, 6h de Brasília
+
+jobs:
+  treinar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Dependências (PyTorch só de CPU)
+        run: |
+          pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+          pip install -r requirements.txt
+
+      - name: Treinar o candidato
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          HF_DATASET_REPO: ${{ vars.HF_DATASET_REPO }}
+          HF_MODEL_REPO: ${{ vars.HF_MODEL_REPO }}
+        run: python -m src.community treinar

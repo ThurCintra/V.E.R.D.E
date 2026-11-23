@@ -21,3 +21,4 @@ pandas>=2.2
 fpdf2>=2.8
 python-dotenv>=1.0
 google-genai>=1.0      # Deep Scan com o Gemini, se houver GEMINI_API_KEY nos segredos do app
+huggingface_hub>=0.25   # correções doadas pelos visitantes do site e o modelo aprovado (src/community.py)

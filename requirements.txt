@@ -26,3 +26,4 @@ fpdf2>=2.8
 # Testes
 pytest>=8
 httpx2>=2.16
+huggingface_hub>=0.25   # correções doadas pelos visitantes do site e o modelo aprovado (src/community.py)

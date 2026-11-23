@@ -10,31 +10,33 @@ headingFontWeights = [750, 700, 650, 650, 600, 600]
 headingFontSizes = ["2.1rem", "1.5rem", "1.2rem", "1.05rem", "1rem", "0.95rem"]
 chartCategoricalColors = ["#D62828", "#1D4ED8", "#E0B000", "#2A9D3A", "#7B4A1E"]
 
+# Identidade "Cinco lixeiras": base grafite e neutra; a cor vem das 5 lixeiras. O destaque é o verde da lixeira de
+# vidro, escurecido no tema claro para o texto branco dos botões ter contraste.
 [theme.light]
-primaryColor = "#178A4A"
-backgroundColor = "#F6F8F6"
-secondaryBackgroundColor = "#ECF2ED"
-textColor = "#14211A"
-linkColor = "#127A40"
-borderColor = "#DDE6DF"
+primaryColor = "#1F7A2E"
+backgroundColor = "#F6F7F6"
+secondaryBackgroundColor = "#EDEFEE"
+textColor = "#16211B"
+linkColor = "#1F7A2E"
+borderColor = "#E1E4E2"
 
 [theme.light.sidebar]
 backgroundColor = "#FFFFFF"
-secondaryBackgroundColor = "#F1F5F2"
-borderColor = "#E3EBE5"
+secondaryBackgroundColor = "#F3F4F3"
+borderColor = "#E6E8E7"
 
 [theme.dark]
-primaryColor = "#3CC47A"
-backgroundColor = "#0D1410"
-secondaryBackgroundColor = "#17221B"
-textColor = "#E6EEE8"
-linkColor = "#5BD592"
-borderColor = "#25332A"
+primaryColor = "#4CC26A"
+backgroundColor = "#0F1311"
+secondaryBackgroundColor = "#181D1A"
+textColor = "#E9EFEA"
+linkColor = "#6FD58A"
+borderColor = "#272E2A"
 
 [theme.dark.sidebar]
-backgroundColor = "#111A15"
-secondaryBackgroundColor = "#1A261F"
-borderColor = "#25332A"
+backgroundColor = "#131815"
+secondaryBackgroundColor = "#1B211E"
+borderColor = "#272E2A"
 
 [client]
 toolbarMode = "viewer"   # esconde o botão "Deploy" e os menus de desenvolvedor

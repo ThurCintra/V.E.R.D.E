@@ -68,10 +68,15 @@ def prepare_environment() -> Path:
 
 LOADING_PAGE = """<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>V.E.R.D.E.</title>
 <style>body{margin:0;height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;
-font-family:Segoe UI,Helvetica,Arial,sans-serif;background:#F5F8F4;color:#1C2B22}
-.r{width:46px;height:46px;border:5px solid #CDEFD9;border-top-color:#1F8A4C;border-radius:50%;
-animation:g 1s linear infinite}@keyframes g{to{transform:rotate(360deg)}}h1{font-size:26px;letter-spacing:2px}
-p{color:#4A5E52}</style></head><body><div class="r"></div><h1>V.E.R.D.E.</h1>
+font-family:Segoe UI,Helvetica,Arial,sans-serif;background:#F6F7F6;color:#16211B}
+@media(prefers-color-scheme:dark){body{background:#0F1311;color:#E9EFEA}p{color:#9CA6A0!important}}
+.b{display:flex;gap:7px;align-items:flex-end;height:46px}.b i{width:9px;height:34px;border-radius:5px;
+animation:g 1.1s ease-in-out infinite}.b i:nth-child(2){animation-delay:.1s}.b i:nth-child(3){animation-delay:.2s}
+.b i:nth-child(4){animation-delay:.3s}.b i:nth-child(5){animation-delay:.4s}
+@keyframes g{0%,100%{transform:translateY(0)}40%{transform:translateY(-10px)}}h1{font-size:26px;letter-spacing:2px}
+p{color:#5E6762}</style></head><body><div class="b"><i style="background:#D62828"></i><i style="background:#1D4ED8">
+</i><i style="background:#2A9D3A"></i><i style="background:#F2C200"></i><i style="background:#7B4A1E"></i></div>
+<h1>V.E.R.D.E.</h1>
 <p>Carregando os modelos... na primeira vez pode levar até um minuto.</p>
 <script>const url="__URL__";(function ping(){fetch(url+"/_stcore/health",{mode:"no-cors",cache:"no-store"})
 .then(()=>location.replace(url)).catch(()=>setTimeout(ping,500))})();</script></body></html>"""

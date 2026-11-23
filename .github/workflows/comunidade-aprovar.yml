@@ -1,0 +1,33 @@
+# Põe em uso no site o candidato do último "Treinar com as correções do site" (só depois de você conferir o resumo
+# daquela execução). O aprovado anterior fica guardado em anterior/ no repositório de modelo do Hugging Face.
+name: Aprovar o modelo do site
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirmar:
+        description: "Conferi o resumo do último treino e quero pôr o candidato em uso"
+        type: boolean
+        required: true
+
+jobs:
+  aprovar:
+    if: ${{ inputs.confirmar }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Dependências
+        run: pip install "huggingface_hub>=0.25" opencv-python-headless
+
+      - name: Aprovar o candidato
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          HF_DATASET_REPO: ${{ vars.HF_DATASET_REPO }}
+          HF_MODEL_REPO: ${{ vars.HF_MODEL_REPO }}
+        run: python -m src.community aprovar

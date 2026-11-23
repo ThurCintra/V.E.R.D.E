@@ -49,7 +49,7 @@ def test_abre_na_pagina_analisar_sem_erros(app):
     assert not app.exception
     assert any("Analisar resíduos" in m.value for m in app.markdown)
     assert [b.label for b in app.main.button] == ["Experimentar com uma foto de exemplo"]
-    assert "Zerar fundo e calibrar luz" in [b.label for b in app.sidebar.button]  # painel de calibração
+    assert not app.sidebar.button and not app.slider and not app.toggle  # nada para o usuário calibrar
 
 
 def test_foto_de_exemplo_mostra_itens_e_lixeiras(app):
@@ -88,11 +88,10 @@ def test_meu_impacto_mostra_o_historico(app, tmp_path):
     assert "itens separados" in html and ">2<" in html
 
 
-def test_paginas_de_ensinar_e_configuracoes_abrem(app):
+def test_pagina_de_ensinar_abre(app):
     app.run()
-    for page in ("views/ensinar.py", "views/configuracoes.py"):
-        app.switch_page(page).run()
-        assert not app.exception, page
+    app.switch_page("views/ensinar.py").run()
+    assert not app.exception
 
 
 # ---------------------------------------------------------------- site público
@@ -100,18 +99,34 @@ def test_site_publico_sem_camera_do_servidor_nem_calibracao(public_app):
     public_app.run()
     assert not public_app.exception
     assert public_app.pills[0].options == ["Enviar arquivo", "Tirar foto"]  # o emoji vira ícone
-    assert "Zerar fundo e calibrar luz" not in [b.label for b in public_app.sidebar.button]
+    assert not public_app.sidebar.button
 
 
 def test_site_publico_nao_guarda_fotos_nem_configuracoes(public_app, tmp_path):
     public_app.run()
-    public_app.toggle[0].set_value(True).run()  # "Só um objeto por foto"
     public_app.button[0].click().run()
     public_app.pills[1].set_value("Metal").run()
     assert not public_app.exception
     storage = tmp_path / "storage"
     assert not (storage / "corrections").exists() and not (storage / "review").exists()
     assert not (storage / "configuracoes.json").exists()
+
+
+def test_site_publico_doa_a_correcao_so_com_consentimento(public_app, monkeypatch):
+    from src import community
+
+    monkeypatch.setenv("HF_TOKEN", "teste")
+    monkeypatch.setenv("HF_DATASET_REPO", "alguem/verde-correcoes")
+    sent = []
+    monkeypatch.setattr(community.Uploader, "send", lambda self, *args, **kw: sent.append(args) or True)
+    public_app.run()
+    public_app.button[0].click().run()
+    public_app.pills[1].set_value("Metal").run()  # sem marcar a doação: nada vai
+    assert not public_app.exception and sent == []
+    public_app.checkbox[0].check().run()
+    public_app.pills[1].set_value("Vidro").run()
+    assert not public_app.exception
+    assert len(sent) == 1 and sent[0][2] == "Vidro"
 
 
 def test_site_publico_sem_retreino(public_app):

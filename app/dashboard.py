@@ -25,7 +25,6 @@ page = st.navigation(
         st.Page("views/analisar.py", title="Analisar", icon=":material/photo_camera:", default=True),
         st.Page("views/impacto.py", title="Meu impacto", icon=":material/eco:"),
         st.Page("views/ensinar.py", title="Ensinar o sistema", icon=":material/school:"),
-        st.Page("views/configuracoes.py", title="Configurações", icon=":material/settings:"),
     ],
     position="top",  # menu no topo: mais simples, e no celular vira um botão de menu
 )

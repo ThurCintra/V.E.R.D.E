@@ -55,7 +55,7 @@ class FakeDetector:
     def __init__(self, outputs):
         self.outputs = iter(outputs)
 
-    def detect(self, image, waste_only=False):
+    def detect(self, image, waste_only=False, single_item=False):
         return next(self.outputs)
 
 
@@ -84,7 +84,7 @@ def test_prepara_as_cenas_do_taco(tmp_path):
     (images_dir / "annotations.json").write_text(json.dumps(coco))
 
     index = prepare_taco_scenes(tmp_path / "cenas", max_size=64, raw_dir=images_dir)
-    scenes = json.loads(index.read_text())["scenes"]
+    scenes = json.loads(index.read_text(encoding="utf-8"))["scenes"]
     assert len(scenes) == 9
     assert sorted({s["split"] for s in scenes}) == ["test", "train", "val"]
     first = next(s for s in scenes if s["file"] == "images/batch_1_000000.jpg")

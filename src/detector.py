@@ -65,6 +65,7 @@ AGNOSTIC_PRIOR = {"Plástico": 0.528, "Papel": 0.107, "Metal": 0.129, "Vidro": 0
 DEEP_SCAN_RANGE = (0.35, 0.60)  # confiança "duvidosa" que dispara o Deep Scan automático
 BACKGROUND_MIN_CHANGE = 0.15  # com o fundo calibrado, caixas com menos de 15% de mudança são o próprio fundo
 TEXTURE_EVERY = 5  # no vídeo, o especialista de textura revê cada objeto a cada 5 quadros
+AUTO_SINGLE_MIN_AREA = 0.2  # single_item=None: um resíduo só, ocupando 20% da foto ou mais, é foto de um objeto
 
 
 @dataclass(frozen=True)
@@ -333,13 +334,14 @@ class Detector:
         self.calibration = SceneCalibration.from_frame(frame) if frame is not None else None
 
     def detect(
-        self, image: str | Path | bytes | np.ndarray, waste_only: bool = False, single_item: bool = False,
+        self, image: str | Path | bytes | np.ndarray, waste_only: bool = False, single_item: bool | None = False,
         whole_image_fallback: bool = True,
     ) -> list[Detection]:
         """Recebe caminho, bytes de arquivo ou array BGR (como o OpenCV lê) e devolve as detecções.
 
         ``single_item``: a foto tem um resíduo só (lixeira com câmera fixa). O especialista de textura olha a foto
-        inteira e, se tiver certeza, decide a categoria do item; o detector só dá a posição.
+        inteira e, se tiver certeza, decide a categoria do item; o detector só dá a posição. ``None``: decide
+        sozinho, foto a foto (``_looks_single``).
         ``whole_image_fallback``: sem ``single_item``, se nenhum resíduo for achado, tenta a foto inteira (fotos de
         perto). O vídeo desliga isso: num quadro vazio da câmera, não há nada a achar.
         """
@@ -393,7 +395,7 @@ class Detector:
         if self.merge_overlap is not None and not single_item:
             detections = merge_duplicates(detections, self.merge_overlap)
         if self.texture and self.mode != "rapido":
-            if single_item:
+            if single_item or (single_item is None and self._looks_single(detections, w * h)):
                 detections = self._single_item(image, detections)
             elif whole_image_fallback and not any(d.category for d in detections):
                 # Nada achado: quase sempre é uma foto de perto (o objeto ocupa a foto toda, o detector não o
@@ -425,6 +427,16 @@ class Detector:
         weight = det.weight_g if category == det.category else DEFAULT_WEIGHT_G[category]
         return replace(det, category=category, weight_g=weight, material=pred.label,
                        material_confidence=pred.confidence, probs=mixed)
+
+    @staticmethod
+    def _looks_single(detections: list[Detection], image_area: float) -> bool:
+        """Modo automático: a foto é de um objeto só se o detector achou um resíduo e ele ocupa boa parte dela. Aí
+        a foto inteira decide o material (acerta mais que o recorte, que costuma pegar só o rótulo ou a tampa)."""
+        waste = [d for d in detections if d.category]
+        if len(waste) != 1:
+            return False
+        x1, y1, x2, y2 = waste[0].box
+        return (x2 - x1) * (y2 - y1) / image_area >= AUTO_SINGLE_MIN_AREA
 
     def _single_item(self, image: np.ndarray, detections: list[Detection]) -> list[Detection]:
         """Um item por foto: vira uma detecção só, com a categoria que a textura vê na foto inteira.

@@ -181,7 +181,8 @@ def match_scene(preds: list[tuple[tuple, str, float]], objects: list[dict], imag
     return out
 
 
-def evaluate_scenes(detector, items: list[tuple[Path, list[dict]]], iou_min: float = 0.5) -> dict:
+def evaluate_scenes(detector, items: list[tuple[Path, list[dict]]], iou_min: float = 0.5,
+                    single_item: bool | None = False) -> dict:
     """Sistema inteiro em fotos com vários resíduos, no modo normal: um resíduo só conta como acerto se uma caixa
     (IoU >= 0,5) o achou com a categoria certa.
 
@@ -198,7 +199,7 @@ def evaluate_scenes(detector, items: list[tuple[Path, list[dict]]], iou_min: flo
     pairs, boxes = [], 0
     for path, gt in items:
         image = cv2.imread(str(path))
-        dets = [d for d in detector.detect(image, waste_only=True) if d.category]
+        dets = [d for d in detector.detect(image, waste_only=True, single_item=single_item) if d.category]
         boxes += len(dets)
         m = match_scene([(d.box, d.category, d.confidence) for d in dets], gt, image.shape[0] * image.shape[1],
                         detector.min_area, iou_min)

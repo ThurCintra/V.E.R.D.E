@@ -1,40 +1,31 @@
-"""Peças compartilhadas pelas páginas do dashboard: recursos em cache, configurações, estilo e componentes."""
+"""Peças compartilhadas pelas páginas do dashboard: recursos em cache, estilo e componentes.
+
+Não há nada para o usuário configurar: o motor usa sempre os ajustes que mais acertaram nos testes, e cada foto é
+analisada no modo que serve para ela (um objeto ou vários), decidido sozinho.
+"""
 
 from __future__ import annotations
 
 import hashlib
-import json
 import logging
+import os
 import threading
 import time
+import uuid
 from dataclasses import replace
 
 import cv2
-import pandas as pd
 import streamlit as st
 
-from src import paths
+from src import community, paths
 from src.corrections import NOT_WASTE, OPTIONS, CorrectionStore
 from src.database import Database
-from src.detector import DEEP_SCAN_RANGE, DEFAULT_CONF, MODES, Detector, annotate  # leve: o torch só carrega no motor
+from src.detector import DEEP_SCAN_RANGE, Detector, annotate  # leve: o torch só carrega no motor
 from src.material import crop
 from src.recycling import CATEGORIES, DEFAULT_WEIGHT_G, label_pt
 from src.review import ReviewCollector
 
 EMOJI = {"Plástico": "🟥", "Papel": "🟦", "Metal": "🟨", "Vidro": "🟩", "Orgânico/Rejeito": "🟫", NOT_WASTE: "⬜"}
-DEFAULTS = {
-    "um_objeto": False, "detalhes": False,
-    # Painel de calibração de precisão
-    "modo": "alta", "confianca": DEFAULT_CONF, "tamanho": [0.05, 70.0], "deep_scan_todos": False, "realce": False,
-}
-MODE_LABELS = {"rapido": ":material/bolt: Rápido", "alta": ":material/target: Alta precisão",
-               "ultra": ":material/biotech: Ultra precisão"}
-MODE_HELP = {
-    "rapido": "Só os detectores (COCO + TACO). O mais rápido, bom para vídeo ao vivo num PC simples.",
-    "alta": "Detector + especialista de textura (40% forma, 60% textura). Separa PET de vidro, lata de copo.",
-    "ultra": "Alta precisão + Deep Scan: objetos duvidosos ganham uma segunda análise detalhada "
-             "(Gemini, se houver GEMINI_API_KEY; senão, análise local de 8 variações do recorte).",
-}
 
 
 # ---------------------------------------------------------------- motor de IA (carregado em segundo plano)
@@ -49,6 +40,8 @@ _engine_lock = threading.Lock()
 def _load_engine() -> None:
     started = time.monotonic()
     try:
+        if paths.PUBLIC and (approved := community.approved_model()):  # o modelo que você aprovou (Hugging Face)
+            os.environ["WASTE_MATERIAL_MODEL"] = str(approved)
         det = Detector.from_env()
         _warm_up(det)
         _engine["detector"] = det
@@ -126,7 +119,7 @@ def engine_status() -> None:
     waiting()
 
 
-# ---------------------------------------------------------------- recursos e configurações
+# ---------------------------------------------------------------- recursos
 
 
 @st.cache_resource
@@ -145,33 +138,6 @@ def db() -> Database:
 
 def review() -> ReviewCollector | None:
     return get_review(str(paths.REVIEW_DIR))
-
-
-def _settings_file():
-    return paths.STORAGE_DIR / "configuracoes.json"
-
-
-def settings() -> dict:
-    """Configurações do usuário, guardadas em storage/configuracoes.json (valem depois de reiniciar). No site
-    público, valem só para a sessão de cada visitante: o arquivo seria o mesmo para todos."""
-    if "_cfg" not in st.session_state:
-        cfg = dict(DEFAULTS)
-        if not paths.PUBLIC:
-            try:
-                cfg.update(json.loads(_settings_file().read_text(encoding="utf-8")))
-            except (OSError, ValueError):
-                pass
-        st.session_state["_cfg"] = cfg
-    return st.session_state["_cfg"]
-
-
-def save_setting(name: str, value) -> None:
-    cfg = settings()
-    cfg[name] = value
-    if paths.PUBLIC:
-        return
-    _settings_file().parent.mkdir(parents=True, exist_ok=True)
-    _settings_file().write_text(json.dumps(cfg, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
 def public_notice(feature: str) -> None:
@@ -195,75 +161,8 @@ def correction_store():
 
 
 def detector() -> Detector:
-    """O detector com as escolhas do painel de calibração aplicadas."""
-    det, cfg = get_detector(), settings()
-    det.mode = cfg["modo"] if cfg["modo"] in MODES else "alta"
-    det.conf = float(cfg["confianca"])
-    lo, hi = cfg["tamanho"]
-    det.min_area, det.max_area = max(lo / 100, 0.0005), hi / 100
-    det.deep_scan_all = bool(cfg["deep_scan_todos"])
-    det.preprocess = bool(cfg["realce"])
-    return det
-
-
-def calibration_panel(current_frame=None) -> None:
-    """Painel de Calibração de Precisão (barra lateral). ``current_frame``: função que devolve o quadro atual,
-    usado para zerar o fundo."""
-    cfg = settings()
-    with st.sidebar:
-        st.markdown("### :material/tune: Calibração de precisão")
-        mode = st.radio(
-            "Modo de operação", list(MODE_LABELS), format_func=MODE_LABELS.get,
-            index=list(MODE_LABELS).index(cfg["modo"]) if cfg["modo"] in MODE_LABELS else 1,
-        )
-        st.caption(MODE_HELP[mode])
-        if mode != cfg["modo"]:
-            save_setting("modo", mode)
-        if mode == "ultra":
-            all_scan = st.toggle("Deep Scan em todos os objetos", value=cfg["deep_scan_todos"],
-                                 help="Desligado: só nos duvidosos (certeza entre 35% e 60%) parados no centro.")
-            if all_scan != cfg["deep_scan_todos"]:
-                save_setting("deep_scan_todos", all_scan)
-
-        conf = st.slider("Confiança mínima (confidence threshold)", 0.05, 0.90, float(cfg["confianca"]), 0.05,
-                         help="Mais baixo acha mais objetos (e erra mais); mais alto mostra só o que tem certeza.")
-        if conf != cfg["confianca"]:
-            save_setting("confianca", conf)
-        size = st.slider("Tamanho do objeto (% da imagem)", 0.0, 100.0, tuple(cfg["tamanho"]), 0.5,
-                         help="Ignora o que for menor (ruído) ou maior (parede, mesa, a própria mão) que isso.")
-        if list(size) != list(cfg["tamanho"]):
-            save_setting("tamanho", list(size))
-
-        det = get_detector(wait=False)
-        st.markdown("**Fundo e iluminação**")
-        boost = st.toggle("Realce de contraste (CLAHE)", value=cfg["realce"],
-                          help="Para cenas escuras ou com reflexo. Nos testes, não melhorou fotos bem iluminadas "
-                               "(e piorou um pouco com vários objetos): ligue só se ajudar no seu caso.")
-        if boost != cfg["realce"]:
-            save_setting("realce", boost)
-        if paths.PUBLIC:  # a calibração fica no detector, que é um só para todos os visitantes
-            st.caption("Zerar o fundo da câmera fica só no aplicativo instalado.")
-            st.caption(f"Motor: {det.description}" if det is not None else "⏳ A IA ainda está carregando.")
-            return
-        st.caption("Com a câmera vendo a cena **vazia**, toque em Zerar fundo: o que fizer parte dela é ignorado e o "
-                   "realce de contraste se ajusta à luz.")
-        if st.button("Zerar fundo e calibrar luz", width="stretch", icon=":material/cleaning_services:",
-                     disabled=current_frame is None or det is None):
-            frame = current_frame() if current_frame else None
-            if frame is None:
-                st.warning("Não há imagem da cena para calibrar.")
-            else:
-                det.calibrate(frame)
-                st.success(f"Fundo calibrado (realce {det.calibration.clip_limit:.1f}).")
-        if det is None:
-            st.caption("⏳ A IA ainda está carregando.")
-            return
-        if det.calibration is not None and st.button("Desfazer calibração", width="stretch"):
-            det.calibrate(None)
-            st.rerun()
-        if det.calibration is not None:
-            st.caption("✅ Fundo calibrado: o que é igual à cena vazia é ignorado.")
-        st.caption(f"Motor: {det.description}" + (f" · ⚠️ {det.fallback_note}" if det.fallback_note else ""))
+    """O motor, sempre com os ajustes que mais acertaram nos testes (não há nada para o usuário calibrar)."""
+    return get_detector()
 
 
 def first_time(key: str) -> bool:
@@ -302,16 +201,19 @@ def thumbnail(image_bgr, size: int = 160):
 # ou pelo menu ⋮) e st.context.theme diz qual está em uso.
 TOKENS = {
     "light": {
-        "surface": "#FFFFFF", "surface-2": "#F1F5F2", "border": "#DDE6DF", "text": "#14211A", "muted": "#5A6B60",
-        "accent": "#178A4A", "accent-soft": "#E3F3E9", "accent-ink": "#0F6B37", "shadow": "0 1px 2px rgba(16,40,26,.05), 0 4px 16px rgba(16,40,26,.05)",
-        "track": "#E6ECE7",
+        "surface": "#FFFFFF", "surface-2": "#F3F4F3", "border": "#E1E4E2", "text": "#16211B", "muted": "#5E6762",
+        "accent": "#1F7A2E", "accent-soft": "#E7F3E9", "accent-ink": "#1A6527",
+        "shadow": "0 1px 2px rgba(22,33,27,.05), 0 4px 16px rgba(22,33,27,.05)", "track": "#E8EAE9",
     },
     "dark": {
-        "surface": "#141E18", "surface-2": "#1A261F", "border": "#25332A", "text": "#E6EEE8", "muted": "#9AAFA2",
-        "accent": "#3CC47A", "accent-soft": "#173826", "accent-ink": "#7FE0A9", "shadow": "0 1px 2px rgba(0,0,0,.3)",
-        "track": "#24312A",
+        "surface": "#161B18", "surface-2": "#1B211E", "border": "#272E2A", "text": "#E9EFEA", "muted": "#9CA6A0",
+        "accent": "#4CC26A", "accent-soft": "#173020", "accent-ink": "#8FE0A5", "shadow": "0 1px 2px rgba(0,0,0,.3)",
+        "track": "#262C29",
     },
 }
+# As 5 lixeiras numa faixa: o sinal da identidade, repetido no selo de cada página
+BINS_STRIPE = ("linear-gradient(90deg, #D62828 0 20%, #1D4ED8 20% 40%, #2A9D3A 40% 60%, #F2C200 60% 80%, "
+               "#7B4A1E 80% 100%)")
 
 CSS = """
 <style>
@@ -320,10 +222,11 @@ CSS = """
 
   /* Cabeçalho de cada página */
   .verde-hero { margin: 0 0 1.4rem 0; }
-  .verde-hero .eyebrow { display: inline-flex; align-items: center; gap: 6px; font-size: .78rem; font-weight: 650;
-                         letter-spacing: .06em; text-transform: uppercase; color: var(--v-accent-ink);
-                         background: var(--v-accent-soft); border-radius: 999px; padding: 4px 11px; margin: 0 0 .7rem 0; }
-  .verde-hero .eyebrow::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--v-accent); }
+  .verde-hero .eyebrow { display: inline-flex; align-items: center; gap: 8px; font-size: .78rem; font-weight: 650;
+                         letter-spacing: .06em; text-transform: uppercase; color: var(--v-muted);
+                         background: var(--v-surface); border: 1px solid var(--v-border); border-radius: 999px;
+                         padding: 4px 12px 4px 8px; margin: 0 0 .7rem 0; }
+  .verde-hero .eyebrow::before { content: ""; width: 26px; height: 6px; border-radius: 999px; background: var(--v-bins); }
   .verde-hero h1 { font-size: 2.15rem; line-height: 1.15; margin: 0 0 .35rem 0; padding: 0; }
   .verde-hero p { color: var(--v-muted); font-size: 1.06rem; margin: 0; max-width: 46rem; }
 
@@ -404,7 +307,7 @@ def theme() -> str:
 
 
 def style() -> None:
-    tokens = "".join(f"--v-{name}:{value};" for name, value in TOKENS[theme()].items())
+    tokens = "".join(f"--v-{name}:{value};" for name, value in {**TOKENS[theme()], "bins": BINS_STRIPE}.items())
     st.markdown(f"<style>:root{{{tokens}}}</style>" + CSS, unsafe_allow_html=True)
 
 
@@ -443,7 +346,7 @@ def steps(items: list[tuple[str, str]]) -> None:
 def bin_card(category: str, count: int | None = None) -> None:
     """A lixeira certa, com a cor dela em destaque: "Lixeira VERMELHA"."""
     cat = CATEGORIES[category]
-    ink = "#1C2B22" if category == "Metal" else "#FFFFFF"  # texto escuro no amarelo
+    ink = "#16211B" if category == "Metal" else "#FFFFFF"  # texto escuro no amarelo
     what = f"{count} {'item' if count == 1 else 'itens'} de {category}" if count else category
     st.markdown(
         f"<div class='verde-bin'><div class='swatch' style='background:{cat.hex};color:{ink}'>{count or ''}</div>"
@@ -481,6 +384,18 @@ def prob_bar(det) -> str:
     return f"<div class='verde-probbar'>{bar}</div><p class='verde-problabel'>{text}</p>"
 
 
+def certainty_bar(det) -> str:
+    """A versão simples de ``prob_bar``: a barra por material e só "89% de certeza" embaixo."""
+    if not det.probs:
+        return ""
+    ranked = sorted(det.probs.items(), key=lambda kv: -kv[1])
+    bar = "".join(
+        f"<span style='width:{p * 100:.1f}%;background:{CATEGORIES[c].hex}' title='{c} {p:.0%}'></span>"
+        for c, p in ranked if p >= 0.005
+    )
+    return f"<div class='verde-probbar'>{bar}</div><p class='verde-problabel'>{ranked[0][1]:.0%} de certeza</p>"
+
+
 def scan_note(det) -> str:
     if not det.scan:
         return ""
@@ -489,50 +404,68 @@ def scan_note(det) -> str:
 
 
 # ---------------------------------------------------------------- resultado de uma foto
+AUTO_DEEP_SCAN = True  # itens duvidosos ganham uma segunda análise sozinhos (Deep Scan), só em fotos
+
+
 def _fmt(name: str) -> str:
     return f"{EMOJI[name]} {name.split('/')[0]}"
 
 
 def _on_pick(store, image, det, i: int, key: str) -> None:
-    """O usuário tocou numa categoria: guarda a correção (ou desfaz, se voltou à original)."""
+    """O usuário escolheu outra categoria: guarda a correção (ou desfaz, se voltou à original)."""
     fixes = st.session_state.setdefault(f"fix_{key}", {})
     picked = st.session_state[f"pick_{key}_{i}_{det.category}"]
     if i in fixes:
         store.remove(fixes.pop(i)[1])
     if picked != det.category:
         fixes[i] = (picked, store.add(image, det.box, det.category, picked, det.label, "dashboard"))
+        if donating():
+            session = st.session_state.setdefault("_sessao", uuid.uuid4().hex)
+            uploader().send(crop(image, det.box), det.category, picked, det.label, det.probs, session)
+
+
+@st.cache_resource
+def uploader() -> community.Uploader:
+    return community.Uploader()
+
+
+def donating() -> bool:
+    """No site público, com o Hugging Face configurado, se o visitante aceitou doar os recortes que corrige."""
+    return paths.PUBLIC and community.enabled() and bool(st.session_state.get("doar"))
 
 
 def _items_with_corrections(image, detections, key: str):
-    """Lista os itens, cada um com os botões de categoria. Devolve as detecções corrigidas."""
+    """Lista os itens de forma compacta: cada um mostra a lixeira e tem um botão "Corrigir", que abre as categorias.
+    Devolve as detecções já corrigidas."""
     fixes = st.session_state.setdefault(f"fix_{key}", {})
     store = correction_store()
-    st.markdown("#### Itens encontrados\n<span class='verde-muted'>Errou? Toque na categoria certa.</span>",
-                unsafe_allow_html=True)
+    section("Itens encontrados")
+    if paths.PUBLIC and community.enabled():
+        st.checkbox("Doar o que eu corrigir para ensinar o V.E.R.D.E.", key="doar",
+                    help="Vai só o recorte do objeto corrigido, sem a foto inteira e sem nenhum dado seu. As doações "
+                         "são revisadas antes de entrarem no modelo.")
     for i, det in enumerate(detections):
+        current = fixes.get(i, (det.category,))[0]
         with st.container(border=True):
             thumb, body = st.columns([1, 4], vertical_alignment="center")
-            thumb.image(thumbnail(crop(image, det.box)), width=78)
-            with body:
-                name = label_pt(det.label).capitalize()
-                state = ""
-                if i in fixes:
-                    fixed = "corrigido" if paths.PUBLIC else "correção salva"
-                    state = f" · {fixed}" if fixes[i][0] != det.category else " · confirmado"
-                st.markdown(f"**{i + 1}. {name}**<span class='verde-muted'>{state}</span>" + prob_bar(det)
-                            + scan_note(det), unsafe_allow_html=True)
+            thumb.image(thumbnail(crop(image, det.box)), width=64)
+            name = label_pt(det.label).capitalize()
+            where = "não é resíduo" if current == NOT_WASTE else current
+            note = " · corrigido" if i in fixes and current != det.category else ""
+            body.markdown(f"**{i + 1}. {name}** <span class='verde-muted'>· {where}{note}</span>"
+                          + certainty_bar(det), unsafe_allow_html=True)
+            with body.popover("Corrigir", icon=":material/edit:"):
                 st.pills(
-                    f"Categoria do item {i + 1}", OPTIONS, default=fixes.get(i, (det.category,))[0],
+                    f"Categoria certa do item {i + 1}", OPTIONS, default=current,
                     # A categoria entra na chave: se o Deep Scan mudar a categoria, o botão marcado acompanha
                     format_func=_fmt, key=f"pick_{key}_{i}_{det.category}", required=True,
-                    label_visibility="collapsed",
                     on_change=_on_pick, args=(store, image, det, i, key),
                 )
     pending = [i for i in range(len(detections)) if i not in fixes]
-    if pending and st.button(
-        f"Os outros {len(pending)} estão certos" if len(pending) < len(detections) else "Está tudo certo",
-        key=f"ok_{key}", icon=":material/thumb_up:", help="Confirma os itens que você não corrigiu."
-        + ("" if paths.PUBLIC else " Isso também ensina o sistema."),
+    if pending and not paths.PUBLIC and st.button(
+        "Está tudo certo" if len(pending) == len(detections) else f"Os outros {len(pending)} estão certos",
+        key=f"ok_{key}", icon=":material/thumb_up:", type="tertiary",
+        help="Confirma os itens que você não corrigiu. Isso também ensina o sistema.",
     ):
         for i in pending:
             det = detections[i]
@@ -551,49 +484,27 @@ def _items_with_corrections(image, detections, key: str):
 
 
 def _deep_scan_photo(det, image, detections, data_key: str):
-    """Modo ultra numa foto: Deep Scan nos itens duvidosos (ou em todos), guardado por foto para não repetir."""
+    """Deep Scan nos itens duvidosos de uma foto, guardado por foto para não repetir a cada clique."""
     cache = st.session_state.setdefault(f"scan_{data_key}", {})
     out = []
     for i, d in enumerate(detections):
         confidence = max(d.probs.values()) if d.probs else d.confidence
-        doubtful = DEEP_SCAN_RANGE[0] <= confidence <= DEEP_SCAN_RANGE[1]
-        if i not in cache and (det.deep_scan_all or doubtful):
-            with st.spinner(f"🔬 Deep Scan do item {i + 1}..."):
+        if i not in cache and DEEP_SCAN_RANGE[0] <= confidence <= DEEP_SCAN_RANGE[1]:
+            with st.spinner(f"Conferindo o item {i + 1} com mais calma..."):
                 cache[i] = det.deep_scan(image, d)
         out.append(cache.get(i, d))
     return out
 
 
-def technical_table(detections) -> None:
-    st.dataframe(
-        pd.DataFrame(
-            [
-                {
-                    "#": i + 1,
-                    "Categoria": d.category,
-                    "Classe": d.label,
-                    "Confiança": f"{d.confidence:.0%}",
-                    "Material (2ª etapa)": f"{d.material} {d.material_confidence:.0%}" if d.material else "-",
-                    "Peso estimado (g)": d.weight_g,
-                }
-                for i, d in enumerate(detections)
-            ]
-        ),
-        hide_index=True,
-    )
-
-
 def show_result(image, data_key: str, source: str) -> None:
-    """Analisa a foto e mostra: imagem marcada, lixeira de cada item, correção e registro no histórico."""
-    cfg = settings()
+    """Analisa a foto e mostra: em qual lixeira vai cada item (primeiro), a foto marcada e a lista para corrigir."""
     det = detector()
-    st.session_state["ultima_imagem"] = image  # para "Zerar fundo"
-    detections = det.detect(image, waste_only=True, single_item=cfg["um_objeto"])
-    if det.mode == "ultra" and det.scanner is not None:
+    detections = det.detect(image, waste_only=True, single_item=None)  # um objeto ou vários: decide sozinho
+    if AUTO_DEEP_SCAN and det.scanner is not None:
         detections = _deep_scan_photo(det, image, detections, data_key)
     collector = review()
     if collector and first_time(f"review_{data_key}"):
-        collector.maybe_save(image, detections, source, cfg["um_objeto"])
+        collector.maybe_save(image, detections, source)
 
     st.write("")
     left, right = st.columns([1.15, 1], gap="large")
@@ -601,37 +512,23 @@ def show_result(image, data_key: str, source: str) -> None:
         left.image(rgb(image), width="stretch", output_format="JPEG")
         with right, st.container(border=True):
             st.markdown("#### :material/search_off: Não encontrei nenhum resíduo")
-            st.markdown(
-                "Tente uma foto mais de perto, com o objeto inteiro aparecendo e boa luz. Se a foto tem um objeto só, "
-                "ligue **Só um objeto por foto**: assim o sistema olha a foto inteira."
-            )
+            st.markdown("Tente uma foto mais de perto, com o objeto inteiro aparecendo e boa luz.")
         return
 
     with right:
-        # A lista de itens depende da calibração: as correções ficam presas a essa combinação
-        key = (f"{data_key}-{det.conf}-{int(cfg['um_objeto'])}-{det.mode}-{det.min_area}-{det.max_area}"
-               f"-{int(det.deep_scan_all)}")
-        detections = _items_with_corrections(image, detections, key)
+        answer = st.container()  # a resposta fica no topo, mas depende das correções feitas na lista abaixo
+        detections = _items_with_corrections(image, detections, data_key)
     with left:
         boxes = annotate(image, detections, list(range(1, len(detections) + 1)), compact=True)
         st.image(rgb(boxes), width="stretch", output_format="JPEG")
+    with answer:
         if not detections:
             st.info("Você marcou todos os itens como \"não é resíduo\".")
             return
         counts = {name: sum(d.category == name for d in detections) for name in CATEGORIES}
-        present = [name for name, n in counts.items() if n]
-        if len(detections) == 1 and not cfg["um_objeto"]:
-            # Com um resíduo por foto, a foto inteira acerta mais que o recorte: 91,6% × 81,0% no teste do TrashNet
-            st.caption("A foto tem um resíduo só? Ligue **Só um objeto por foto**: o sistema olha a foto inteira e "
-                       "acerta mais.")
-        if len(present) == 1:
-            bin_card(present[0], counts[present[0]])
-        else:
-            st.markdown(f"#### {len(detections)} itens, {len(present)} lixeiras diferentes")
-            chips(counts)
-            for name in present:
-                bin_card(name, counts[name])
-
+        section("Onde jogar")
+        for name in (n for n, c in counts.items() if c):
+            bin_card(name, counts[name])
         if st.button("Registrar no meu impacto", type="primary", key=f"reg_{data_key}", width="stretch",
                      icon=":material/add_task:"):
             if first_time(f"db_{data_key}"):
@@ -639,6 +536,4 @@ def show_result(image, data_key: str, source: str) -> None:
             st.session_state[f"registered_{data_key}"] = True
         if st.session_state.get(f"registered_{data_key}"):
             st.success("Registrado! Os números aparecem em **Meu impacto**.", icon=":material/check_circle:")
-        if cfg["detalhes"]:
-            with st.expander("Detalhes técnicos"):
-                technical_table(detections)
+        st.write("")
