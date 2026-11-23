@@ -20,6 +20,11 @@ guardado (botão **Voltar ao modelo anterior** no dashboard).
     python -m src.big_train --continuar              # retoma de onde parou (se o PC desligou no meio)
     python -m src.big_train --epocas 1 --fracao 0.05 --sem-trocar   # teste rápido: só mede, não troca nada
 
+**Modo completo** (``--completo``): junta todas as fontes num modelo só, o ``yolo11s-cls``: TrashNet + TrashBox (o
+dataset combinado de ``python -m src.train material``, sem fotos repetidas entre treino e teste), RealWaste,
+recortes reais do TACO (``prepare_taco_crops``) e as suas correções. É medido nos quatro testes (TrashNet, TrashBox,
+RealWaste e recortes de teste do TACO) e comparado também com o modelo que vem no repositório.
+
 O treino fica em ``runs/treino_grande/`` (``results.csv`` mostra a acurácia de cada época).
 """
 
@@ -54,6 +59,10 @@ REALWASTE_CLASSES = {
 }
 WORK_DIR = DATASETS_DIR / "treino_grande"
 RUN_NAME = "treino_grande"
+# Modo completo: o dataset combinado TrashNet + TrashBox e os recortes do TACO (preparados por src.train)
+MATERIAL_DIR = DATASETS_DIR / "material"
+TACO_CROPS_DIR = DATASETS_DIR / "taco_recortes"
+TACO_CROPS_TEST_DIR = DATASETS_DIR / "taco_recortes_teste"
 MAX_DROP = 0.01  # o modelo novo pode cair até 1 ponto num teste, desde que melhore na média
 
 
@@ -128,9 +137,11 @@ def build_dataset(work: Path, sources: list[Path], train_items: list, holdout: l
     return work
 
 
-def compare(old: Path, new: Path, tests: dict[str, list]) -> tuple[bool, str, dict]:
-    """Acerto por categoria do modelo atual e do novo em cada teste, e se o novo deve entrar em uso."""
-    scores = {name: {"atual": _category_accuracy(old, items), "novo": _category_accuracy(new, items)}
+def compare(old: Path, new: Path, tests: dict[str, list], others: dict[str, Path] | None = None) -> tuple[bool, str, dict]:
+    """Acerto por categoria do modelo atual e do novo em cada teste, e se o novo deve entrar em uso. ``others``:
+    outros modelos medidos só para comparação (ex.: o do repositório), que não entram na decisão."""
+    scores = {name: {"atual": _category_accuracy(old, items), "novo": _category_accuracy(new, items),
+                     **{k: _category_accuracy(p, items) for k, p in (others or {}).items()}}
               for name, items in tests.items() if items}
     drops = [name for name, s in scores.items() if s["novo"] < s["atual"] - MAX_DROP]
     mean_old = sum(s["atual"] for s in scores.values()) / len(scores)
@@ -151,9 +162,18 @@ def run(
     use_realwaste: bool = True,
     resume: bool = False,
     swap: bool = True,
+    complete: bool = False,
 ) -> dict:
     trashnet = prepare_trashnet()
-    sources = [trashnet]
+    if complete:
+        missing = [d for d in (MATERIAL_DIR / "info.json", TACO_CROPS_DIR / "train", TACO_CROPS_TEST_DIR / "test")
+                   if not d.exists()]
+        if missing:
+            raise SystemExit(f"Faltam os dados do modo completo ({', '.join(map(str, missing))}). Prepare com "
+                             "src.train: prepare_material_dataset, prepare_taco_scenes e prepare_taco_crops.")
+        sources = [MATERIAL_DIR, TACO_CROPS_DIR]  # o combinado já traz o TrashNet
+    else:
+        sources = [trashnet]
     realwaste = prepare_realwaste() if use_realwaste else None
     if realwaste:
         sources.append(realwaste)
@@ -174,11 +194,16 @@ def run(
         )
 
     tests = {"TrashNet": labeled_images(trashnet / "test")}
+    if complete:
+        tests["TrashBox"] = labeled_images(MATERIAL_DIR / "test_trashbox")
     if realwaste:
         tests["RealWaste"] = labeled_images(realwaste / "test")
+    if complete:
+        tests["TACO"] = labeled_images(TACO_CROPS_TEST_DIR / "test")
     tests["correções"] = holdout
     current = paths.active_material_model()
-    accepted, message, scores = compare(current, candidate, tests)
+    others = {"repositorio": paths.MATERIAL_MODEL} if current != paths.MATERIAL_MODEL else None
+    accepted, message, scores = compare(current, candidate, tests, others)
     if accepted and swap:
         paths.USER_MATERIAL_MODEL.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(current, previous_model_path())
@@ -188,7 +213,7 @@ def run(
 
     result = {
         "ts": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-        "tipo": "treino_grande",
+        "tipo": "treino_completo" if complete else "treino_grande",
         "accepted": accepted and swap,
         "message": message,
         "base": Path(base).name,
@@ -219,12 +244,17 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--sem-realwaste", action="store_true", help="treina só com o TrashNet e as correções")
     parser.add_argument("--continuar", action="store_true", help="retoma o último treino interrompido")
     parser.add_argument("--sem-trocar", action="store_true", help="só mede: não troca o modelo em uso")
+    parser.add_argument("--completo", action="store_true",
+                        help="todas as fontes (TrashNet + TrashBox, RealWaste, TACO, correções) no yolo11s-cls")
     args = parser.parse_args(argv)
+    if args.completo and args.base == parser.get_default("base"):
+        args.base = str(paths.MODELS_DIR / "yolo11s-cls.pt")
 
     result = run(args.epocas, args.base, args.batch, args.paciencia, args.fracao, not args.sem_realwaste,
-                 args.continuar, not args.sem_trocar)
+                 args.continuar, not args.sem_trocar, args.completo)
     for name, s in result["scores"].items():
-        print(f"{name:10} atual {s['atual']:.1%}  →  novo {s['novo']:.1%}")
+        repo = f"   (repositório {s['repositorio']:.1%})" if "repositorio" in s else ""
+        print(f"{name:10} atual {s['atual']:.1%}  →  novo {s['novo']:.1%}{repo}")
     print(result["message"])
 
 

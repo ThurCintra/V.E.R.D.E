@@ -30,6 +30,22 @@ def test_realwaste_vira_as_classes_do_trashnet(tmp_path):
     assert sum(1 for _ in out.rglob("*.jpg")) == 12
 
 
+def test_modo_completo_avisa_quando_faltam_os_dados(tmp_path, monkeypatch):
+    import pytest
+
+    monkeypatch.setattr(big_train, "prepare_trashnet", lambda: tmp_path / "trashnet")
+    monkeypatch.setattr(big_train, "MATERIAL_DIR", tmp_path / "material")
+    with pytest.raises(SystemExit, match="Faltam os dados do modo completo"):
+        big_train.run(complete=True)
+
+
+def test_outros_modelos_aparecem_na_comparacao_sem_decidir(monkeypatch):
+    accuracy = {("old", "t"): 0.90, ("new", "t"): 0.95, ("repo", "t"): 0.99}
+    monkeypatch.setattr(big_train, "_category_accuracy", lambda model, items: accuracy[(model, items[0])])
+    accepted, _, scores = big_train.compare("old", "new", {"TrashNet": ["t"]}, {"repositorio": "repo"})
+    assert accepted and scores["TrashNet"] == {"atual": 0.90, "novo": 0.95, "repositorio": 0.99}
+
+
 def test_so_troca_se_melhorar_na_media_sem_cair_em_nenhum(monkeypatch):
     accuracy = {}
     monkeypatch.setattr(big_train, "_category_accuracy", lambda model, items: accuracy[(model, items[0])])
