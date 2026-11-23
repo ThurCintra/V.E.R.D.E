@@ -1,4 +1,4 @@
-# PyInstaller: gera dist/VERDE/ com o VERDE.exe e a pasta _internal/ (Python, PyTorch, modelos e o dashboard).
+# PyInstaller: gera dist/VERDE/ com o VERDE.exe e a pasta _internal/ (Python, PyTorch, modelos e a interface).
 # O instalador (desktop/verde.iss) empacota essa pasta.
 #
 #     pyinstaller desktop/verde.spec --noconfirm
@@ -13,20 +13,18 @@ from PyInstaller.utils.hooks import collect_data_files, collect_submodules, copy
 
 ROOT = Path(SPECPATH).resolve().parent
 
-# O que vai no pacote como arquivo: as páginas do dashboard rodam a partir do código-fonte (o Streamlit executa
-# scripts .py), o tema, a foto de exemplo e os modelos prontos. O modelo base do YOLO-World não vai: o
+# O que vai no pacote como arquivo: a interface já compilada (web/out, de `npm run build` na pasta web), a
+# foto de exemplo e os modelos prontos. O modelo base do YOLO-World não vai: o
 # verde_yoloworld.pt já tem o vocabulário e roda sem ele.
 SKIP_MODELS = {"yolov8s-worldv2.pt", "yoloe-11s-seg.pt"}
 datas = [
-    (str(ROOT / "app"), "app"),
-    (str(ROOT / ".streamlit"), ".streamlit"),
+    (str(ROOT / "web" / "out"), "web/out"),
     (str(ROOT / "data" / "mesa_garrafas_banana.jpg"), "data"),
 ]
 # Os pesos-base de classificação (yolo11s-cls.pt…) só servem para treinar o material_cls.pt: também ficam de fora
 datas += [(str(p), "models") for p in (ROOT / "models").glob("*.pt")
           if p.name not in SKIP_MODELS and not p.name.endswith("-cls.pt")]
 
-datas += collect_data_files("streamlit")  # front-end (static/)
 datas += collect_data_files("ultralytics")  # cfg/*.yaml dos modelos e do rastreador
 datas += collect_data_files("trackers")
 datas += collect_data_files("fpdf")  # fontes do relatório em PDF
@@ -35,9 +33,9 @@ try:  # fusos horários do zoneinfo: o Windows não tem a base no sistema (no Li
 except Exception:
     pass
 # Pacotes que leem a própria versão com importlib.metadata
-for pkg in ("streamlit", "ultralytics", "torch", "torchvision", "numpy", "pandas", "tqdm", "requests", "packaging",
+for pkg in ("fastapi", "starlette", "uvicorn", "ultralytics", "torch", "torchvision", "numpy", "pandas", "tqdm", "requests", "packaging",
             "filelock", "regex", "pyyaml", "safetensors", "tokenizers", "huggingface-hub", "transformers", "timm",
-            "supervision", "trackers", "plotly", "fpdf2", "google-genai"):
+            "supervision", "trackers", "fpdf2", "google-genai"):
     try:
         datas += copy_metadata(pkg)
     except Exception:  # pacote opcional não instalado
@@ -54,14 +52,13 @@ binaries = [(str(p), "torchvision") for p in Path(torchvision.__file__).parent.i
 # PyInstaller seguir também as dependências deles
 hiddenimports = (
     [f"src.{p.stem}" for p in (ROOT / "src").glob("*.py") if p.stem != "__init__"]
-    + ["ui", "plotly.express", "tzdata", "streamlit.runtime.scriptrunner.magic_funcs"]
-    + collect_submodules("streamlit.runtime")
-    + collect_submodules("streamlit.web")
+    + ["tzdata", "multipart"]
+    + collect_submodules("uvicorn")
 )
 
 a = Analysis(
     [str(ROOT / "desktop" / "verde.py")],
-    pathex=[str(ROOT), str(ROOT / "app")],
+    pathex=[str(ROOT)],
     binaries=binaries,
     datas=datas,
     hiddenimports=hiddenimports,

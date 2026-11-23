@@ -1,11 +1,11 @@
-# docker compose up -d                    → API (8000) + dashboard (8501)
+# docker compose up -d                    → API e interface web em http://localhost:8000
 x-app: &app
   build: .
   image: verde
   restart: unless-stopped
   volumes:
     - ./models:/app/models     # coloque aqui o waste_detector.pt treinado
-    - ./storage:/app/storage   # histórico SQLite, compartilhado entre API e dashboard
+    - ./storage:/app/storage   # histórico SQLite, guardado fora do container
   env_file:                    # GEMINI_API_KEY e afins (copie .env.example para .env); opcional
     - path: .env
       required: false
@@ -31,17 +31,3 @@ services:
       timeout: 5s
       start_period: 60s
       retries: 3
-
-  dashboard:
-    <<: *app
-    command: >
-      sh -c "python scripts/download_model.py &&
-             streamlit run app/dashboard.py --server.address 0.0.0.0 --server.port 8501 --server.headless true"
-    ports:
-      - "8501:8501"
-    depends_on:
-      api:
-        condition: service_healthy
-    # Câmera do servidor na aba "Ao Vivo": descomente
-    # devices:
-    #   - /dev/video0:/dev/video0

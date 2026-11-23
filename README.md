@@ -1,4 +1,4 @@
-<p align="center"><img src="app/static/icone.svg" width="96" alt="Marca do V.E.R.D.E.: as 5 lixeiras da coleta seletiva em leque"></p>
+<p align="center"><img src="web/public/icone.svg" width="96" alt="Marca do V.E.R.D.E.: as 5 lixeiras da coleta seletiva em leque"></p>
 
 # V.E.R.D.E.
 
@@ -41,8 +41,7 @@ src/
   impact.py              CO2 evitado, energia economizada e água poupada
   report.py              exportação CSV e PDF
   api.py                 API REST (FastAPI)
-app/dashboard.py         dashboard Streamlit (menu e tema); páginas em app/views/, peças em app/ui.py
-app/requirements.txt     dependências do site (Streamlit Community Cloud); packages.txt tem as do sistema
+web/                     interface em Next.js (Analisar, Meu impacto, Ensinar); `npm run build` gera web/out
 models/material_cls.pt   classificador de material já treinado (vem no repositório)
 models/verde_yoloe_openvino_model/  o detector YOLOE exportado para OpenVINO (vem no repositório)
 notebooks/               treino do detector no Google Colab (GPU grátis)
@@ -80,7 +79,7 @@ O GitHub Actions gera tudo numa máquina Windows (`.github/workflows/build-windo
 PyInstaller (`desktop/verde.spec`), o instalador com o Inno Setup (`desktop/verde.iss`) e um teste que instala
 sem administrador, abre o programa instalado (autoteste) e desinstala.
 
-- **A cada push** que muda o aplicativo (`app/`, `src/`, `desktop/`, o modelo…), em qualquer branch: os arquivos
+- **A cada push** que muda o aplicativo (`web/`, `src/`, `desktop/`, o modelo…), em qualquer branch: os arquivos
   saem em *Artifacts* da execução (aba **Actions**).
 - **Versão:** `git tag v1.0.0 && git push origin v1.0.0` também publica uma Release com os dois arquivos.
 - **Manual:** aba **Actions** → *Gerar instalador (Windows)* → **Run workflow**.
@@ -102,41 +101,21 @@ instalador para `dist\instalador\VERDE-Instalador.exe`. `VERDE.exe --check` é u
 analisa a foto de exemplo e grava o resultado no `verde.log`. `python desktop/verde.py` abre a mesma janela a
 partir do código-fonte.
 
-## Site (Streamlit Community Cloud)
+## Site público (Vercel + API)
 
-O dashboard pode ficar online de graça no [Streamlit Community Cloud](https://share.streamlit.io), entrando com a
-conta do GitHub (não precisa de conta nova):
+A interface é um site estático em Next.js (`web/`), e toda a inteligência fica na API (`src/api.py`). Para pôr no ar:
 
-1. Em https://share.streamlit.io, entre com **Continue with GitHub** e autorize o acesso aos repositórios.
-2. **Create app** → *Deploy a public app from GitHub*.
-3. **Repository** `ThurCintra/V.E.R.D.E` · **Branch** `remove-esp32-e-exe` (ou `main`, depois do merge) ·
-   **Main file path** `app/dashboard.py` · **App URL**: o endereço que quiser (ex.: `verde-residuos`).
-4. **Advanced settings** → **Python version** `3.12` → **Save** → **Deploy**.
+1. **A API, num servidor com Python** (a Vercel não roda o PyTorch): o `Dockerfile` da raiz sobe a API com a
+   interface junto, e serve em Render, Railway, Fly.io, um Space do Hugging Face com Docker ou um servidor próprio.
+   Defina `WASTE_PUBLIC=1` (modo site público), `WASTE_CORS_ORIGINS` com o endereço do site na Vercel e, para o
+   aprendizado com os visitantes, `HF_TOKEN`, `HF_DATASET_REPO` e `HF_MODEL_REPO`. O plano precisa de pelo menos
+   1 GB de memória (o PyTorch e os modelos usam de 800 a 900 MB ao analisar uma foto).
+2. **A interface, na Vercel:** importe o repositório, com **Root Directory** `web`, e defina
+   `NEXT_PUBLIC_API_URL` com o endereço da API. Cada push na `main` atualiza o site.
 
-A primeira instalação leva alguns minutos. O Streamlit Cloud usa o `app/requirements.txt` (só o que o dashboard
-precisa, com o PyTorch sem CUDA, bem menor) e o `packages.txt`. Depois, cada push na branch atualiza o site sozinho.
-
-No Streamlit Cloud, o V.E.R.D.E. entra sozinho no **modo site público** (várias pessoas no mesmo servidor):
-
-- os mesmos modelos do aplicativo (COCO + detector do TACO + classificador de textura), que cabem no plano gratuito;
-- sem **Câmera contínua**, que seria a câmera do servidor: use **Tirar foto**, com a câmera do celular ou do
-  computador de quem está acessando;
-- sem calibração do fundo, re-treino e casos duvidosos (eles mudariam o sistema de todos, ou guardariam fotos dos
-  visitantes no servidor); as configurações valem só para cada visitante, e as correções, só para a foto na tela;
-- o **Meu impacto** soma os registros de todos os visitantes e é apagado quando o site reinicia.
-
-Limites do plano gratuito: o app dorme depois de 12 horas sem visitas (acordar leva cerca de 1 minuto) e tem de 690 MB
-(garantidos) a 2,7 GB de memória, segundo a documentação do Streamlit. O site usa de 815 a 860 MB no pico, ao analisar
-uma foto (com o PyTorch do PyPI, que traz o CUDA, eram 1,3 GB). O workflow `.github/workflows/site.yml` simula o
-Streamlit Cloud a cada mudança: instala só o `app/requirements.txt`, analisa a foto de exemplo num navegador (ela
-precisa dar os 3 itens: caixa de leite em Papel, pote em Plástico e banana em Orgânico), mede a memória e roda o
-teste do TrashNet com o sistema do site, que precisa dar o mesmo acerto do relatório.
-
-A API REST não roda no Streamlit Cloud. Para o sistema inteiro online (dashboard + API), é preciso uma hospedagem com
-Docker, como um Space do Hugging Face (que passou a exigir o plano PRO para Docker) ou um servidor próprio com o
-`docker compose` (veja *Deploy com Docker*). `WASTE_PUBLIC=1` liga o modo site público em outro servidor;
-`WASTE_PUBLIC=0` desliga.
-
+No modo site público (várias pessoas no mesmo servidor), o re-treino e os casos duvidosos ficam desligados (eles
+mudariam o sistema de todos, ou guardariam fotos dos visitantes), as correções valem só para a foto na tela (e vão
+para o Hugging Face se o visitante doar) e o **Meu impacto** soma os registros de todos os visitantes.
 ### Aprendendo com os visitantes (semiautomático, Hugging Face)
 
 O site pode aprender com as correções de quem o usa, com você aprovando cada modelo novo (`src/community.py`):
@@ -162,7 +141,7 @@ E configure:
 
 | Onde | O quê |
 | --- | --- |
-| Streamlit Cloud → seu app → Settings → Secrets | `HF_TOKEN = "..."`, `HF_DATASET_REPO = "seu-usuario/verde-correcoes"`, `HF_MODEL_REPO = "seu-usuario/verde-modelo"` |
+| O servidor da API (variáveis de ambiente) | `HF_TOKEN`, `HF_DATASET_REPO = seu-usuario/verde-correcoes`, `HF_MODEL_REPO = seu-usuario/verde-modelo` |
 | GitHub → Settings → Secrets and variables → Actions | segredo `HF_TOKEN`; variáveis `HF_DATASET_REPO` e `HF_MODEL_REPO` |
 
 Sem essa configuração, o site funciona como antes e não envia nada.
@@ -174,9 +153,8 @@ Dentro da pasta do projeto, um comando só. Na primeira vez ele cria o ambiente,
 
 | Windows (PowerShell, cmd ou duplo clique) | Linux, Mac, Raspberry Pi | O que faz                       |
 | ----------------------------------------- | ------------------------ | ------------------------------- |
-| `.\iniciar`                               | `./iniciar.sh`           | abre o dashboard (`:8501`)      |
-| `.\iniciar api`                           | `./iniciar.sh api`       | sobe a API (`:8000/docs`)       |
-| `.\iniciar tudo`                          | `./iniciar.sh tudo`      | dashboard + API                 |
+| `.\iniciar`                               | `./iniciar.sh`           | abre o V.E.R.D.E. (`:8000`)     |
+| `.\iniciar api`                           | `./iniciar.sh api`       | só a API (`:8000/docs`)         |
 | `.\iniciar testes`                        | `./iniciar.sh testes`    | roda os testes                  |
 | `.\iniciar verificar`                     | `./iniciar.sh verificar` | confere (e baixa) os modelos    |
 | `.\iniciar extras`                        | `./iniciar.sh extras`    | instala os opcionais            |
@@ -211,8 +189,8 @@ pip install -r requirements-dev.txt && pytest
 ```
 
 ```bash
-uvicorn src.api:app --port 8000        # API: http://localhost:8000/docs
-streamlit run app/dashboard.py         # dashboard: http://localhost:8501
+cd web && npm ci && npm run build && cd ..   # a interface (web/out); precisa do Node 22+
+uvicorn src.api:app --port 8000              # interface em http://localhost:8000, API em /docs
 ```
 
 ## Motor de precisão (3 estágios)
@@ -228,7 +206,7 @@ foto/quadro ─► 1. Detecção espacial ──────► 2. Especialista 
 
 | Onde | Estágios |
 | --- | --- |
-| Fotos no dashboard | 1 + 2, e Deep Scan nos itens duvidosos (automático) |
+| Fotos na interface | 1 + 2, e Deep Scan nos itens duvidosos (automático) |
 | Vídeo e câmera contínua | 1 + 2 + rastreamento |
 | API e linha de comando | `WASTE_MODE`: `rapido` (1), `alta` (1 + 2, padrão) ou `ultra` (1 + 2 + Deep Scan) |
 
@@ -283,7 +261,7 @@ alcança o CLIP; o YOLOE, da mesma família, sim.
 - Numa foto de pilha de lixo misturado, o motor novo acha objetos que o anterior não via (caixa longa vida,
   latas, tampinhas) e acerta a lata vermelha, mas a taxa de acerto continuou em torno de metade dos itens: o
   especialista de textura, treinado em objetos isolados, ainda confunde plástico transparente com vidro. Para
-  pilhas, o caminho continua sendo corrigir pelo dashboard e re-treinar, e treinar o detector no Colab.
+  pilhas, o caminho continua sendo corrigir pela interface e re-treinar, e treinar o detector no Colab.
 
 ## Como a classificação funciona
 
@@ -317,7 +295,7 @@ COCO. A categoria de cada recorte sai da mistura com o voto do detector (40% for
 menos de 60% de certeza fica registrado no campo `material` e o caso vai para revisão.
 
 **Modo lixeira (1 item por foto):** numa lixeira com câmera fixa, cada foto tem um resíduo só. Com
-`single_item` ligado (no dashboard, na API ou com `WASTE_SINGLE_ITEM=1`), a foto inteira passa pelo classificador
+`single_item` ligado (na API ou com `WASTE_SINGLE_ITEM=1`), a foto inteira passa pelo classificador
 e, se ele tiver pelo menos 50% de certeza na categoria (`WASTE_MATERIAL_CONF`), decide a lixeira; o detector só dá a
 posição do objeto. É o modo que mais acerta quando a captura é controlada.
 
@@ -458,9 +436,9 @@ bem iluminado e ocupando boa parte da foto continua sendo o que mais acerta.
 | `WASTE_OPENVINO`       | 1      | 0 = detector pelo PyTorch em vez do OpenVINO                            |
 | `WASTE_OV_PRECISION`   | f32    | `bf16` = mais rápido em Xeon com AMX, com 98 de 99 fotos iguais         |
 | `WASTE_HF_MODEL`       | —      | especialista de textura do Hugging Face no lugar do classificador local (não medido) |
-| `WASTE_PUBLIC`         | auto   | 1 = modo site público (liga sozinho no Streamlit Community Cloud)       |
+| `WASTE_PUBLIC`         | auto   | 1 = modo site público (no servidor da API do site)                      |
 
-## Corrigindo os erros e re-treinando (botão no dashboard)
+## Corrigindo os erros e re-treinando
 
 1. Nas abas **Análise de Imagem/Vídeo** e **Monitoramento ao Vivo** (câmera do navegador), abra **O sistema errou?
    Corrija aqui**. Para cada objeto, escolha a categoria certa (ou **Não é resíduo**) e clique em **Salvar**, ou em
@@ -511,7 +489,7 @@ separa as que interessam: toda imagem em que ficou em dúvida (detecção com me
 incerto, ou nada reconhecido no modo lixeira) é guardada em `storage/review/`, com as caixas sugeridas no formato
 YOLO. Até 1.000 casos, no máximo um a cada 2 segundos de vídeo.
 
-1. Baixe os casos: botão **Baixar casos (YOLO)** no dashboard, ou `GET /review/export` na API.
+1. Baixe os casos: **Baixar casos duvidosos** em *Ensinar o sistema*, ou `GET /review/export` na API.
 2. Corrija as caixas e categorias num rotulador gratuito: Roboflow (plano gratuito), CVAT ou Label Studio,
    importando a pasta no formato **YOLO** (as classes estão em `classes.txt`).
 3. Exporte em YOLOv8 e treine: `python -m src.train yaml --data <pasta>/data.yaml` (no Colab, se não tiver GPU).
@@ -603,7 +581,7 @@ Medido no servidor de desenvolvimento (CPU, sem placa de vídeo): análise de 14
 São ordens de grandeza de referências como EPA WARM e CEMPRE, e os pesos por item também são médias.
 Servem para acompanhar tendências, não como medição. Ajuste `FACTORS` e `COCO_RULES` para a sua operação.
 
-## Dashboard
+## Interface
 
 Menu no topo com três páginas, pensado para quem nunca usou o sistema. **Não há nada para configurar**: o motor
 usa sempre os ajustes que mais acertaram nos testes, decide sozinho se a foto é de um objeto ou de vários e confere
@@ -618,8 +596,7 @@ de novo, com calma, os itens em que ficou em dúvida (Deep Scan).
 - **Ensinar o sistema**: quantos exemplos você já corrigiu e o botão de re-treino. Em *Para quem quer ir além*, os
   casos duvidosos para baixar e os modelos em uso.
 
-O visual (cores, cantos, menu) está em `.streamlit/config.toml` e no CSS de `app/ui.py`; cada página fica em
-`app/views/`.
+O visual (cores e temas claro e escuro) está em `web/app/globals.css`; cada página fica em `web/app/`.
 
 ## API REST
 
@@ -670,15 +647,14 @@ reconhecido.
 ## Deploy com Docker
 
 ```bash
-docker compose up -d --build                 # API em :8000 e dashboard em :8501
+docker compose up -d --build                 # interface e API em :8000
 ```
 
 - A imagem usa PyTorch só de CPU e OpenCV headless, e roda em x86_64 e ARM64 (Raspberry Pi 4/5 com SO de
   64 bits). Para GPU NVIDIA: `docker compose build --build-arg TORCH_INDEX_URL=https://download.pytorch.org/whl/cu128`.
 - `./models` e `./storage` são volumes. O modelo base é baixado na primeira subida, e um
   `waste_detector.pt` colocado em `./models` passa a ser usado. O histórico SQLite é compartilhado entre a
-  API e o dashboard.
-- Para a câmera do servidor, descomente `/dev/video0` no serviço `dashboard` do `docker-compose.yml`.
+  API e a interface.
 
 ## Dados de teste
 

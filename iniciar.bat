@@ -1,8 +1,7 @@
 @echo off
 rem V.E.R.D.E. - inicia o sistema no Windows. Uso (dentro da pasta do projeto, ou com duplo clique):
-rem   iniciar          abre o dashboard
-rem   iniciar api      sobe a API em http://localhost:8000/docs
-rem   iniciar tudo     dashboard + API (a API abre em outra janela)
+rem   iniciar          abre o V.E.R.D.E. no navegador (interface + API em http://localhost:8000)
+rem   iniciar api      so a API (documentacao em http://localhost:8000/docs)
 rem   iniciar testes   roda os testes automaticos
 rem   iniciar extras   instala os opcionais (Hugging Face, Gemini, YOLO-World)
 rem   iniciar verificar  confere (e baixa) os modelos do motor de precisao
@@ -49,14 +48,13 @@ if /i "%~1"=="api" goto api
 if /i "%~1"=="testes" goto testes
 if /i "%~1"=="extras" goto extras
 if /i "%~1"=="verificar" goto verificar
-if /i "%~1"=="tudo" call :liberar_porta 8000 uvicorn
-if /i "%~1"=="tudo" start "V.E.R.D.E. - API" "%VENV_PY%" -m uvicorn src.api:app --port 8000
-call :liberar_porta 8501 streamlit
+call :interface
+call :liberar_porta 8000 uvicorn
 
 echo.
-echo [V.E.R.D.E.] Dashboard em http://localhost:8501  -  para parar, feche esta janela ou aperte Ctrl+C
-start "" /min "%VENV_PY%" scripts\abrir_navegador.py http://localhost:8501
-"%VENV_PY%" -m streamlit run app\dashboard.py --server.port 8501 --server.headless true --browser.gatherUsageStats false --server.fileWatcherType none
+echo [V.E.R.D.E.] Abrindo em http://localhost:8000  -  para parar, feche esta janela ou aperte Ctrl+C
+start "" /min "%VENV_PY%" scripts\abrir_navegador.py http://localhost:8000
+"%VENV_PY%" -m uvicorn src.api:app --port 8000
 goto fim
 
 :api
@@ -106,8 +104,20 @@ if exist ".venv\Scripts\uv.exe" if not errorlevel 1 exit /b 0
 "%VENV_PY%" -m pip install --disable-pip-version-check -r %1
 exit /b %errorlevel%
 
+:interface
+rem A interface compilada (web\out). Se faltar e o Node estiver instalado, compila; sem Node, a API sobe sozinha.
+if exist web\out\index.html exit /b 0
+where npm >nul 2>&1
+if errorlevel 1 (echo [V.E.R.D.E.] Interface nao compilada e Node nao encontrado: so a API vai abrir. & exit /b 0)
+echo [V.E.R.D.E.] Compilando a interface (so na primeira vez)...
+pushd web
+call npm ci --no-audit --no-fund
+call npm run build
+popd
+exit /b 0
+
 :liberar_porta
-rem Encerra uma copia antiga do V.E.R.D.E. (streamlit ou uvicorn) que ainda esteja usando a porta %1.
-rem Sem isso, o novo dashboard sobe em outra porta e o navegador abre o antigo, com o codigo velho.
+rem Encerra uma copia antiga do V.E.R.D.E. (uvicorn) que ainda esteja usando a porta %1.
+rem Sem isso, o novo servidor nao sobe e o navegador abre o antigo, com o codigo velho.
 powershell -NoProfile -Command "Get-NetTCPConnection -LocalPort %1 -State Listen -ErrorAction SilentlyContinue | ForEach-Object { $p = Get-CimInstance Win32_Process -Filter ('ProcessId=' + $_.OwningProcess); if ($p -and $p.CommandLine -like '*%2*') { Write-Host '[V.E.R.D.E.] Encerrando a copia antiga na porta %1'; Stop-Process -Id $p.ProcessId -Force } }"
 exit /b 0

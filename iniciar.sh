@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 # V.E.R.D.E. - inicia o sistema no Linux, Mac ou Raspberry Pi. Uso, dentro da pasta do projeto:
-#   ./iniciar.sh          abre o dashboard
-#   ./iniciar.sh api      sobe a API em http://localhost:8000/docs
-#   ./iniciar.sh tudo     dashboard + API
+#   ./iniciar.sh          abre o V.E.R.D.E. no navegador (interface + API em http://localhost:8000)
+#   ./iniciar.sh api      só a API (documentação em http://localhost:8000/docs)
 #   ./iniciar.sh testes   roda os testes automáticos
 #   ./iniciar.sh extras   instala os opcionais (Hugging Face, Gemini, YOLO-World)
 #   ./iniciar.sh verificar  confere (e baixa) os modelos do motor de precisão
@@ -49,11 +48,16 @@ case "${1:-}" in
     exit 0 ;;
   verificar)
     exec "$PY" scripts/verificar_modelos.py ;;
-  tudo)
-    "$PY" -m uvicorn src.api:app --port 8000 &
-    trap 'kill $! 2>/dev/null' EXIT ;;
 esac
-echo "[V.E.R.D.E.] Dashboard em http://localhost:8501 (Ctrl+C para parar)"
-"$PY" scripts/abrir_navegador.py http://localhost:8501 &
-"$PY" -m streamlit run app/dashboard.py --server.port 8501 --server.headless true --browser.gatherUsageStats false \
-  --server.fileWatcherType none
+# A interface compilada (web/out): se faltar e o Node estiver instalado, compila; sem Node, sobe só a API
+if [ ! -f web/out/index.html ]; then
+  if command -v npm >/dev/null; then
+    echo "[V.E.R.D.E.] Compilando a interface (só na primeira vez)..."
+    (cd web && npm ci --no-audit --no-fund && npm run build)
+  else
+    echo "[V.E.R.D.E.] Interface não compilada e Node não encontrado: só a API vai abrir."
+  fi
+fi
+echo "[V.E.R.D.E.] Abrindo em http://localhost:8000 (Ctrl+C para parar)"
+"$PY" scripts/abrir_navegador.py http://localhost:8000 &
+exec "$PY" -m uvicorn src.api:app --port 8000

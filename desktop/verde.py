@@ -1,6 +1,6 @@
 """V.E.R.D.E. como aplicativo de desktop: o ponto de entrada do ``VERDE.exe``.
 
-Sobe o dashboard Streamlit numa porta livre do próprio computador e o abre numa janela de aplicativo (Edge ou
+Sobe a API e a interface web (`web/out`) numa porta livre do próprio computador e o abre numa janela de aplicativo (Edge ou
 Chrome em modo ``--app``, sem barra de endereço); sem Edge nem Chrome, no navegador padrão. Uma tela de
 "carregando" aparece na hora, enquanto os modelos sobem. Fechar a última janela encerra o programa, e abrir o
 programa de novo enquanto ele roda só abre outra janela (não sobe um segundo servidor).
@@ -29,7 +29,7 @@ import webbrowser
 from pathlib import Path
 
 FROZEN = getattr(sys, "frozen", False)
-# No .exe, o código, os modelos e o app/ ficam em _internal/ (sys._MEIPASS); no código-fonte, na raiz do repo
+# No .exe, o código, os modelos e a interface (web/out) ficam em _internal/ (sys._MEIPASS); no código-fonte, na raiz do repo
 ROOT = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent.parent))
 EXE_DIR = Path(sys.executable).parent if FROZEN else ROOT
 if not FROZEN:
@@ -78,7 +78,7 @@ p{color:#5E6762}</style></head><body><div class="b"><i style="background:#D62828
 </i><i style="background:#2A9D3A"></i><i style="background:#F2C200"></i><i style="background:#7B4A1E"></i></div>
 <h1>V.E.R.D.E.</h1>
 <p>Carregando os modelos... na primeira vez pode levar até um minuto.</p>
-<script>const url="__URL__";(function ping(){fetch(url+"/_stcore/health",{mode:"no-cors",cache:"no-store"})
+<script>const url="__URL__";(function ping(){fetch(url+"/api/health",{mode:"no-cors",cache:"no-store"})
 .then(()=>location.replace(url)).catch(()=>setTimeout(ping,500))})();</script></body></html>"""
 IDLE_EXIT_S = 20  # sem nenhuma janela conectada por esse tempo (depois da primeira), o programa sai
 
@@ -172,59 +172,48 @@ def open_window(url: str, home: Path) -> subprocess.Popen | None:
     )
 
 
-def active_sessions() -> int | None:
-    """Quantas janelas estão conectadas ao dashboard (None enquanto o Streamlit não subiu)."""
-    from streamlit.runtime import Runtime
+def last_ping_age() -> float | None:
+    """Há quantos segundos a interface avisou que está aberta (None enquanto nenhuma janela abriu)."""
+    from src.api import app
 
-    if not Runtime.exists():
-        return None
-    manager = getattr(Runtime.instance(), "_session_mgr", None)  # só existe depois que o servidor subiu
-    return manager.num_active_sessions() if manager else None
+    last = getattr(app.state, "last_ping", None)
+    return None if last is None else time.monotonic() - last
 
 
 def exit_when_closed(proc: subprocess.Popen | None, idle_exit_s: float = IDLE_EXIT_S) -> None:
-    """Encerra o programa quando o usuário fecha a janela: na hora, se for a janela de aplicativo e ela durou (o
-    processo do navegador terminou), ou depois de ``idle_exit_s`` sem nenhuma janela conectada (navegador padrão,
-    ou o navegador entregou a janela a outro processo)."""
-    started, seen, idle_since = time.monotonic(), False, None
+    """Encerra o programa quando o usuário fecha a janela: na hora, se a janela de aplicativo era deste processo do
+    navegador e ele terminou, ou depois de ``idle_exit_s`` sem a interface dar sinal de vida (a página avisa a cada
+    5 s). Se o navegador entregou a janela a outro processo dele (o processo sai em segundos), vale só o sinal."""
+    started, own_window = time.monotonic(), proc is not None
     while True:
         time.sleep(1)
-        if proc is not None and proc.poll() is not None and time.monotonic() - started > 10:
-            os._exit(0)
-        sessions = active_sessions()
-        if sessions:
-            seen, idle_since = True, None
-        elif seen and sessions == 0:
-            idle_since = idle_since or time.monotonic()
-            if time.monotonic() - idle_since > idle_exit_s:
+        if own_window and proc.poll() is not None:
+            if time.monotonic() - started < 10:
+                own_window = False  # entregou a janela a um navegador já aberto: o processo não diz mais nada
+            else:
                 os._exit(0)
+        age = last_ping_age()
+        if age is not None and age > idle_exit_s:
+            os._exit(0)
 
 
-def run_dashboard(port: int) -> None:
-    from streamlit.web import cli as stcli
+def run_server(port: int) -> None:
+    """A API e a interface (web/out) no mesmo servidor, só neste computador."""
+    import uvicorn
 
-    os.chdir(ROOT)  # o Streamlit lê .streamlit/config.toml (tema) da pasta atual
-    sys.argv = [
-        "streamlit", "run", str(ROOT / "app" / "dashboard.py"),
-        "--global.developmentMode=false",  # obrigatório no .exe: sem isto o Streamlit procura o servidor de dev
-        "--server.headless=true",
-        "--server.address=127.0.0.1",
-        f"--server.port={port}",
-        "--server.fileWatcherType=none",
-        "--browser.gatherUsageStats=false",
-    ]
-    sys.exit(stcli.main())
+    os.environ.setdefault("WASTE_WEB_DIR", str(ROOT / "web" / "out"))
+    from src.api import app
+
+    uvicorn.run(app, host="127.0.0.1", port=port, log_level="warning")
 
 
 def self_check() -> int:
     """Carrega o detector e analisa a foto de exemplo: falha (código 1) se algo do pacote estiver faltando."""
-    import streamlit  # noqa: F401  (confere que o Streamlit e o front-end vieram no pacote)
-
     from src.detector import Detector, best_waste
     from src.paths import DATA_DIR, MODELS_DIR
 
-    frontend = Path(streamlit.__file__).parent / "static" / "index.html"
-    print(f"Streamlit {streamlit.__version__} (front-end: {'ok' if frontend.is_file() else 'FALTANDO'})")
+    frontend = ROOT / "web" / "out" / "index.html"
+    print(f"Interface: {'ok' if frontend.is_file() else 'FALTANDO'} ({frontend})")
     print(f"Modelos em {MODELS_DIR}: {sorted(p.name for p in MODELS_DIR.glob('*.pt'))}")
     detector = Detector.from_env()
     detections = detector.detect(DATA_DIR / "mesa_garrafas_banana.jpg", waste_only=True)
@@ -232,7 +221,6 @@ def self_check() -> int:
     print(f"Detector: {detector.description}; {len(detections)} itens; mais confiante: "
           f"{best.category + ' (' + best.label + ')' if best else 'nenhum'}")
     return 0 if frontend.is_file() and detections else 1
-
 
 def main() -> None:
     multiprocessing.freeze_support()
@@ -253,7 +241,7 @@ def main() -> None:
     print("Iniciando o V.E.R.D.E.... na primeira vez pode levar até um minuto.", flush=True)
     proc = open_window(url, home)
     threading.Thread(target=exit_when_closed, args=(proc,), daemon=True).start()
-    run_dashboard(port)
+    run_server(port)
 
 
 if __name__ == "__main__":

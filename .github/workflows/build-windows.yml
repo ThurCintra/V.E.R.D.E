@@ -11,7 +11,7 @@ on:
     branches: ["**"]
     tags: ["v*"]  # tags sempre disparam: o GitHub não aplica o filtro de paths a elas
     paths:
-      - "app/**"
+      - "web/**"
       - "src/**"
       - "desktop/**"
       - "models/material_cls.pt"
@@ -49,6 +49,16 @@ jobs:
           python scripts/download_model.py
           python -c "from src.open_vocab import build_vocabulary_model; build_vocabulary_model('yolo-world')"
           Get-ChildItem models
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Compilar a interface (web/out)
+        working-directory: web
+        run: |
+          npm ci
+          npm run build
 
       - name: Gerar o executável
         run: pyinstaller desktop/verde.spec --noconfirm --distpath dist --workpath build

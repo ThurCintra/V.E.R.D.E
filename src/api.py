@@ -1,54 +1,93 @@
-"""V.E.R.D.E.: API REST para classificar resíduos.
+"""V.E.R.D.E.: API REST para classificar resíduos, e o servidor da interface web (``web/``).
 
     uvicorn src.api:app --host 0.0.0.0 --port 8000
 
-Documentação interativa em http://localhost:8000/docs.
+Documentação interativa em http://localhost:8000/docs. Todas as rotas existem na raiz (``/detect``, como sempre) e
+em ``/api`` (``/api/detect``), que é o que a interface web usa. Se a interface estiver compilada em ``web/out``
+(``npm run build`` na pasta ``web``), ela é servida em ``/``.
+
+O modo site público (``WASTE_PUBLIC=1``) desliga o que mudaria o sistema de todos: as correções não ficam guardadas
+no servidor (só vão para o Hugging Face, se o visitante doar) e o re-treino fica desligado.
 """
 
 from __future__ import annotations
 
+import json
 import os
+import threading
+import time
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
-from fastapi import FastAPI, File, HTTPException, Query, Request, Response, UploadFile
+from fastapi import APIRouter, FastAPI, File, Form, HTTPException, Query, Request, Response, UploadFile
 from fastapi.concurrency import run_in_threadpool
+from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel
 
+from src import community, paths
 from src.database import Database
-from src.detector import Detector, best_waste, load_image
+from src.detector import DEEP_SCAN_RANGE, Detector, best_waste, load_image
 from src.impact import compute_impact
-from src.recycling import CATEGORIES
+from src.recycling import CATEGORIES, label_pt
 from src.review import ReviewCollector, review_reasons
 
 MAX_UPLOAD_BYTES = 15 * 1024 * 1024
+WEB_DIR = Path(os.environ.get("WASTE_WEB_DIR", paths.ROOT / "web" / "out"))
+RETRAIN_EPOCHS = 8
 _UNSET = object()
+
+
+class HistoryItem(BaseModel):
+    label: str
+    category: str
+    confidence: float = 1.0
+    weight_g: float = 0.0
+
+
+class HistoryIn(BaseModel):
+    items: list[HistoryItem]
+    source: str = "web"
+
+
+def _period(days: int | None) -> datetime | None:
+    return datetime.now(timezone.utc) - timedelta(days=days) if days else None
 
 
 def create_app(
     detector: Detector | None = None,
     db: Database | None = None,
     review: ReviewCollector | None = _UNSET,
+    web_dir: Path | None = WEB_DIR,
 ) -> FastAPI:
     """Os parâmetros permitem injetar dependências nos testes; em produção vêm do ambiente."""
-    single_item_default = os.environ.get("WASTE_SINGLE_ITEM", "0") == "1"
+    single_env = os.environ.get("WASTE_SINGLE_ITEM")
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
+        if detector is None and paths.PUBLIC and (approved := community.approved_model()):
+            os.environ["WASTE_MATERIAL_MODEL"] = str(approved)  # o modelo que você aprovou (Hugging Face)
         app.state.detector = detector or Detector.from_env()
         app.state.db = db or Database()
         app.state.review = ReviewCollector.from_env() if review is _UNSET else review
+        app.state.uploader = community.Uploader()
+        app.state.retrain = {"running": False, "epoch": 0, "total": 0, "result": None, "error": None}
+        app.state.last_ping = None
         yield
         if db is None:
             app.state.db.close()
 
     app = FastAPI(
         title="V.E.R.D.E. - API",
-        version="1.0.0",
+        version="1.2.0",
         description="Classifica resíduos nas 5 categorias da coleta seletiva e indica a lixeira certa.",
         lifespan=lifespan,
     )
+    origins = [o.strip() for o in os.environ.get("WASTE_CORS_ORIGINS", "*").split(",") if o.strip()]
+    app.add_middleware(CORSMiddleware, allow_origins=origins, allow_methods=["*"], allow_headers=["*"])
+    api = APIRouter()
 
-    @app.get("/health")
+    @api.get("/health")
     def health(request: Request):
         state = request.app.state
         return {
@@ -60,20 +99,33 @@ def create_app(
             "pipeline": state.detector.description,
         }
 
-    @app.get("/categories")
+    @api.get("/config")
+    def config():
+        """O que a interface deve mostrar: no site público, sem re-treino; a doação só com o Hugging Face ligado."""
+        return {"public": paths.PUBLIC, "donations": paths.PUBLIC and community.enabled(),
+                "retrain": not paths.PUBLIC, "desktop_app_url": paths.DESKTOP_APP_URL}
+
+    @api.post("/ping")
+    def ping(request: Request):
+        """A interface avisa que está aberta (o aplicativo de Windows fecha quando ninguém mais está usando)."""
+        request.app.state.last_ping = time.monotonic()
+        return {"ok": True}
+
+    @api.get("/categories")
     def categories():
         return [{"name": c.name, "color": c.color_name, "hex": c.hex} for c in CATEGORIES.values()]
 
-    @app.post("/detect")
+    @api.post("/detect")
     async def detect(
         request: Request,
         file: UploadFile = File(..., description="Imagem JPEG/PNG"),
         save: bool = Query(True, description="Grava os resíduos detectados no histórico"),
         waste_only: bool = Query(True, description="Esconde o que não é resíduo (pessoas, carros…)"),
-        single_item: bool = Query(
-            single_item_default,
-            description="Um resíduo por foto (lixeira): se o detector não achar nada, classifica a foto inteira",
+        single_item: bool | None = Query(
+            None if single_env is None else single_env == "1",
+            description="Um resíduo por foto (lixeira). Vazio: decide sozinho, foto a foto",
         ),
+        deep_scan: bool = Query(False, description="Confere de novo, com calma, os itens duvidosos"),
     ):
         data = await file.read()
         if len(data) > MAX_UPLOAD_BYTES:
@@ -85,10 +137,16 @@ def create_app(
 
         state = request.app.state
         detections = await run_in_threadpool(state.detector.detect, image, waste_only, single_item)
+        if deep_scan and state.detector.scanner is not None:
+            def scan(d):
+                certainty = max(d.probs.values()) if d.probs else d.confidence
+                return state.detector.deep_scan(image, d) if DEEP_SCAN_RANGE[0] <= certainty <= DEEP_SCAN_RANGE[1] else d
+
+            detections = await run_in_threadpool(lambda: [scan(d) for d in detections])
         if save:
             state.db.add_detections(detections, source="api")
-        reasons = review_reasons(detections, state.review.low_conf if state.review else 0.5, single_item)
-        saved = bool(state.review and reasons and state.review.maybe_save(image, detections, "api", single_item))
+        reasons = review_reasons(detections, state.review.low_conf if state.review else 0.5, bool(single_item))
+        saved = bool(state.review and reasons and state.review.maybe_save(image, detections, "api", bool(single_item)))
 
         best = best_waste(detections)
         action_json = None
@@ -106,23 +164,133 @@ def create_app(
             "mode": state.detector.mode,
             "image": {"width": w, "height": h},
             "count": len(detections),
-            "detections": [d.to_dict() for d in detections],
+            "detections": [{**d.to_dict(), "name": label_pt(d.label)} for d in detections],
             "action": action_json,
             "review": {"needed": bool(reasons), "reasons": reasons, "saved": saved},
         }
 
-    @app.get("/impact")
-    def impact(request: Request, days: int | None = Query(None, ge=1, description="Últimos N dias; vazio = tudo")):
-        start = datetime.now(timezone.utc) - timedelta(days=days) if days else None
-        return compute_impact(request.app.state.db.totals_by_category(start))
+    @api.post("/history")
+    def add_history(request: Request, body: HistoryIn):
+        """Registra no histórico os itens que a pessoa confirmou (botão "Registrar no meu impacto")."""
+        db_ = request.app.state.db
+        valid = [it for it in body.items if it.category in CATEGORIES]
+        for it in valid:
+            db_.add(it.label, it.category, it.confidence, it.weight_g, body.source)
+        return {"saved": len(valid)}
 
-    @app.get("/review")
+    @api.get("/history")
+    def history(request: Request, days: int | None = Query(None, ge=1, description="Últimos N dias; vazio = tudo")):
+        return request.app.state.db.records(_period(days))
+
+    @api.get("/impact")
+    def impact(request: Request, days: int | None = Query(None, ge=1, description="Últimos N dias; vazio = tudo")):
+        return compute_impact(request.app.state.db.totals_by_category(_period(days)))
+
+    @api.get("/report.{kind}")
+    def report(request: Request, kind: str, days: int | None = Query(None, ge=1)):
+        from src.report import to_csv, to_pdf
+
+        records = request.app.state.db.records(_period(days))
+        if kind == "csv":
+            return Response(to_csv(records), media_type="text/csv",
+                            headers={"Content-Disposition": 'attachment; filename="registros.csv"'})
+        if kind == "pdf":
+            label = f"Últimos {days} dias" if days else "Todo o histórico"
+            return Response(to_pdf(records, label), media_type="application/pdf",
+                            headers={"Content-Disposition": 'attachment; filename="relatorio.pdf"'})
+        raise HTTPException(404, "Use report.pdf ou report.csv")
+
+    @api.post("/corrections")
+    async def correction(
+        request: Request,
+        file: UploadFile = File(..., description="Recorte do objeto (JPEG/PNG)"),
+        predicted: str | None = Form(None),
+        correct: str = Form(...),
+        label: str = Form(""),
+        probs: str = Form("{}", description="Probabilidades por categoria, em JSON"),
+        donate: bool = Form(False, description="Site público: doar o recorte para o treino (Hugging Face)"),
+        session: str = Form("web"),
+    ):
+        """Guarda uma correção. No aplicativo, vira exemplo para o re-treino; no site público, só vai para o
+        Hugging Face, e só se o visitante doar."""
+        from src.corrections import OPTIONS, CorrectionStore
+
+        if correct not in OPTIONS:
+            raise HTTPException(400, f"Categoria desconhecida: {correct}")
+        try:
+            image = load_image(await file.read())
+        except ValueError as err:
+            raise HTTPException(400, str(err)) from err
+        if paths.PUBLIC:
+            donated = donate and request.app.state.uploader.send(
+                image, predicted, correct, label, json.loads(probs or "{}"), session)
+            return {"saved": False, "donated": bool(donated)}
+        h, w = image.shape[:2]
+        CorrectionStore(paths.CORRECTIONS_DIR).add(image, (0, 0, w, h), predicted, correct, label, "web")
+        return {"saved": True, "donated": False}
+
+    @api.get("/corrections")
+    def corrections_summary():
+        from src.corrections import MIN_CORRECTIONS, CorrectionStore, previous_model_path
+
+        store = CorrectionStore(paths.CORRECTIONS_DIR)
+        return {**store.summary(), "usable": len(store.items()), "minimum": MIN_CORRECTIONS,
+                "can_undo": previous_model_path().is_file()}
+
+    def _require_local():
+        if paths.PUBLIC:
+            raise HTTPException(403, "O re-treino fica desligado no site público")
+
+    @api.post("/retrain")
+    def start_retrain(request: Request):
+        """Começa o re-treino com as correções, em segundo plano. Acompanhe em GET /retrain."""
+        _require_local()
+        state = request.app.state
+        if state.retrain["running"]:
+            raise HTTPException(409, "Já há um treino em andamento")
+        state.retrain.update(running=True, epoch=0, total=RETRAIN_EPOCHS, result=None, error=None)
+
+        def work():
+            from dataclasses import asdict
+
+            from src.corrections import retrain
+
+            try:
+                result = retrain(epochs=RETRAIN_EPOCHS,
+                                 on_epoch=lambda e, total: state.retrain.update(epoch=e, total=total))
+                state.retrain["result"] = asdict(result)
+                if result.accepted:
+                    state.detector = Detector.from_env()  # o motor passa a usar o modelo novo
+            except Exception as err:
+                state.retrain["error"] = str(err)
+            finally:
+                state.retrain["running"] = False
+
+        threading.Thread(target=work, name="verde-retreino", daemon=True).start()
+        return state.retrain
+
+    @api.get("/retrain")
+    def retrain_status(request: Request):
+        return request.app.state.retrain
+
+    @api.post("/retrain/undo")
+    def retrain_undo(request: Request):
+        """Volta ao classificador de antes do último re-treino."""
+        from src.corrections import restore_previous
+
+        _require_local()
+        if not restore_previous():
+            raise HTTPException(404, "Não há modelo anterior")
+        request.app.state.detector = Detector.from_env()
+        return {"ok": True}
+
+    @api.get("/review")
     def review_status(request: Request):
         """Quantos casos duvidosos estão guardados para revisão."""
         collector = request.app.state.review
         return {"enabled": collector is not None, "count": collector.count() if collector else 0}
 
-    @app.get("/review/export")
+    @api.get("/review/export")
     def review_export(request: Request):
         """Os casos para revisão num zip (imagens + rótulos YOLO), para corrigir no Roboflow/CVAT."""
         collector = request.app.state.review
@@ -134,6 +302,12 @@ def create_app(
             headers={"Content-Disposition": 'attachment; filename="revisao.zip"'},
         )
 
+    app.include_router(api)  # /detect, /impact… como sempre (ESP32, scripts)
+    app.include_router(api, prefix="/api")  # a interface web
+    if web_dir is not None and (web_dir / "index.html").is_file():
+        from fastapi.staticfiles import StaticFiles
+
+        app.mount("/", StaticFiles(directory=web_dir, html=True), name="web")
     return app
 
 

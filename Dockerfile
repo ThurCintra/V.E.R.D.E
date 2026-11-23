@@ -1,4 +1,15 @@
-# Imagem única para a API e o dashboard. Funciona em x86_64 e ARM64 (Raspberry Pi 4/5 com SO 64 bits).
+# Imagem única: a API e a interface web, na porta 8000. Funciona em x86_64 e ARM64 (Raspberry Pi 4/5 com SO 64 bits).
+# Serve também para hospedar a API do site público (Render, Railway, um Space do Hugging Face...).
+
+# 1. A interface (Next.js) vira um site estático em web/out
+FROM node:22-slim AS web
+WORKDIR /web
+COPY web/package.json web/package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY web/ ./
+RUN npm run build
+
+# 2. A API em Python, servindo a interface
 FROM python:3.12-slim
 
 ENV PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1 \
@@ -16,7 +27,8 @@ RUN pip install --index-url "$TORCH_INDEX_URL" torch torchvision \
     && pip install "opencv-python-headless>=4.9"
 
 COPY . .
+COPY --from=web /web/out ./web/out
 
-EXPOSE 8000 8501
+EXPOSE 8000
 # download_model.py não baixa de novo se o peso já está em models/ (volume)
-CMD ["sh", "-c", "python scripts/download_model.py && uvicorn src.api:app --host 0.0.0.0 --port 8000"]
+CMD ["sh", "-c", "python scripts/download_model.py && uvicorn src.api:app --host 0.0.0.0 --port ${PORT:-8000}"]

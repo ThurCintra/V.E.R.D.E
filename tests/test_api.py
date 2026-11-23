@@ -37,7 +37,7 @@ def test_detect_devolve_classificacao_coordenadas_e_lixeira(client, coco_samples
     first = body["detections"][0]
     assert set(first) == {
         "label", "category", "confidence", "box", "color", "weight_g", "material", "probs", "tracker_id",
-        "deep_scan",
+        "deep_scan", "name",
     }
     assert set(first["box"]) == {"x1", "y1", "x2", "y2"}
 

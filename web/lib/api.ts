@@ -1,0 +1,84 @@
+// Conversa com a API do V.E.R.D.E. (src/api.py). NEXT_PUBLIC_API_URL vazio = o mesmo endereço da página (app de
+// Windows); no site da Vercel, o endereço do servidor da API.
+const BASE = (process.env.NEXT_PUBLIC_API_URL ?? "").replace(/\/$/, "") + "/api";
+
+export type Box = { x1: number; y1: number; x2: number; y2: number };
+export type Detection = {
+  label: string;
+  name: string;
+  category: string;
+  confidence: number;
+  box: Box;
+  color: string;
+  weight_g: number;
+  probs: Record<string, number> | null;
+};
+export type DetectResult = { image: { width: number; height: number }; detections: Detection[] };
+export type Config = { public: boolean; donations: boolean; retrain: boolean; desktop_app_url: string };
+export type Totals = { items: number; weight_kg: number; co2_kg: number; energy_kwh: number; water_l: number };
+export type Impact = {
+  total: Totals;
+  equivalents: { car_km: number; home_days: number; showers: number };
+  per_category: Record<string, Totals>;
+};
+export type Record_ = { ts: string; label: string; category: string; weight_g: number };
+export type Summary = {
+  total: number;
+  errors: number;
+  usable: number;
+  minimum: number;
+  can_undo: boolean;
+  per_category: Record<string, number>;
+};
+export type Retrain = {
+  running: boolean;
+  epoch: number;
+  total: number;
+  error: string | null;
+  result: { accepted: boolean; new_test_accuracy: number; old_test_accuracy: number } | null;
+};
+
+async function call<T>(path: string, init?: RequestInit): Promise<T> {
+  const r = await fetch(BASE + path, init);
+  if (!r.ok) {
+    const detail = await r.json().then((b) => b.detail).catch(() => r.statusText);
+    throw new Error(typeof detail === "string" ? detail : "Não foi possível falar com o V.E.R.D.E.");
+  }
+  return r.json();
+}
+
+export const api = {
+  url: (path: string) => BASE + path,
+  config: () => call<Config>("/config"),
+  health: () => call<{ model: string; detector: string; texture: string | null }>("/health"),
+  ping: () => call("/ping", { method: "POST" }).catch(() => undefined),
+  detect(file: Blob) {
+    const body = new FormData();
+    body.append("file", file, "foto.jpg");
+    return call<DetectResult>("/detect?save=false&deep_scan=true", { method: "POST", body });
+  },
+  register: (items: Pick<Detection, "label" | "category" | "confidence" | "weight_g">[]) =>
+    call<{ saved: number }>("/history", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ items }),
+    }),
+  history: (days?: number) => call<Record_[]>(`/history${days ? `?days=${days}` : ""}`),
+  impact: (days?: number) => call<Impact>(`/impact${days ? `?days=${days}` : ""}`),
+  correct(crop: Blob, d: Detection, correct: string, donate: boolean, session: string) {
+    const body = new FormData();
+    body.append("file", crop, "recorte.jpg");
+    body.append("predicted", d.category);
+    body.append("correct", correct);
+    body.append("label", d.label);
+    body.append("probs", JSON.stringify(d.probs ?? {}));
+    body.append("donate", String(donate));
+    body.append("session", session);
+    return call<{ saved: boolean; donated: boolean }>("/corrections", { method: "POST", body });
+  },
+  summary: () => call<Summary>("/corrections"),
+  retrain: () => call<Retrain>("/retrain", { method: "POST" }),
+  retrainStatus: () => call<Retrain>("/retrain"),
+  undo: () => call("/retrain/undo", { method: "POST" }),
+  review: () => call<{ enabled: boolean; count: number }>("/review"),
+};
