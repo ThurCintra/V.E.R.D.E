@@ -1,0 +1,312 @@
+{
+ "classificador": "material_cls.pt",
+ "sistema": "detector COCO + detector do TACO (onde o COCO não achou nada) + classificador de material",
+ "medicoes": [
+  {
+   "conjunto": "TrashNet: um objeto sobre fundo branco, de perto",
+   "modo": "um objeto por foto",
+   "fotos": 379,
+   "acerto": 0.9156,
+   "por_lixeira": {
+    "Plástico": 0.8472,
+    "Papel": 0.9262,
+    "Metal": 0.9677,
+    "Vidro": 0.9733,
+    "Orgânico/Rejeito": 0.7143
+   },
+   "labels": [
+    "Plástico",
+    "Papel",
+    "Metal",
+    "Vidro",
+    "Orgânico/Rejeito"
+   ],
+   "previstos": [
+    "Plástico",
+    "Papel",
+    "Metal",
+    "Vidro",
+    "Orgânico/Rejeito",
+    "nenhum"
+   ],
+   "confusao": [
+    [
+     61,
+     1,
+     1,
+     6,
+     2,
+     1
+    ],
+    [
+     3,
+     138,
+     4,
+     1,
+     2,
+     1
+    ],
+    [
+     2,
+     0,
+     60,
+     0,
+     0,
+     0
+    ],
+    [
+     1,
+     0,
+     0,
+     73,
+     1,
+     0
+    ],
+    [
+     2,
+     3,
+     0,
+     1,
+     15,
+     0
+    ]
+   ]
+  },
+  {
+   "conjunto": "TrashNet: um objeto sobre fundo branco, de perto",
+   "modo": "vários objetos (modo normal)",
+   "fotos": 379,
+   "acerto": 0.81,
+   "por_lixeira": {
+    "Plástico": 0.875,
+    "Papel": 0.7785,
+    "Metal": 0.8871,
+    "Vidro": 0.8133,
+    "Orgânico/Rejeito": 0.5714
+   },
+   "labels": [
+    "Plástico",
+    "Papel",
+    "Metal",
+    "Vidro",
+    "Orgânico/Rejeito"
+   ],
+   "previstos": [
+    "Plástico",
+    "Papel",
+    "Metal",
+    "Vidro",
+    "Orgânico/Rejeito",
+    "nenhum"
+   ],
+   "confusao": [
+    [
+     63,
+     1,
+     3,
+     1,
+     3,
+     1
+    ],
+    [
+     19,
+     116,
+     5,
+     1,
+     7,
+     1
+    ],
+    [
+     5,
+     0,
+     55,
+     0,
+     2,
+     0
+    ],
+    [
+     8,
+     4,
+     0,
+     61,
+     2,
+     0
+    ],
+    [
+     5,
+     2,
+     0,
+     2,
+     12,
+     0
+    ]
+   ]
+  },
+  {
+   "conjunto": "TrashBox: fotos variadas da internet (fundo, luz e ângulo diferentes)",
+   "modo": "um objeto por foto",
+   "fotos": 1793,
+   "acerto": 0.8963,
+   "por_lixeira": {
+    "Plástico": 0.8769,
+    "Papel": 0.9395,
+    "Metal": 0.8923,
+    "Vidro": 0.874,
+    "Orgânico/Rejeito": 0.8758
+   },
+   "labels": [
+    "Plástico",
+    "Papel",
+    "Metal",
+    "Vidro",
+    "Orgânico/Rejeito"
+   ],
+   "previstos": [
+    "Plástico",
+    "Papel",
+    "Metal",
+    "Vidro",
+    "Orgânico/Rejeito",
+    "nenhum"
+   ],
+   "confusao": [
+    [
+     235,
+     8,
+     4,
+     12,
+     9,
+     0
+    ],
+    [
+     7,
+     481,
+     6,
+     1,
+     15,
+     2
+    ],
+    [
+     9,
+     4,
+     232,
+     2,
+     11,
+     2
+    ],
+    [
+     14,
+     1,
+     5,
+     222,
+     12,
+     0
+    ],
+    [
+     17,
+     23,
+     13,
+     8,
+     437,
+     1
+    ]
+   ]
+  },
+  {
+   "conjunto": "TrashBox: fotos variadas da internet (fundo, luz e ângulo diferentes)",
+   "modo": "vários objetos (modo normal)",
+   "fotos": 1793,
+   "acerto": 0.6972,
+   "por_lixeira": {
+    "Plástico": 0.8918,
+    "Papel": 0.7109,
+    "Metal": 0.6077,
+    "Vidro": 0.6378,
+    "Orgânico/Rejeito": 0.6553
+   },
+   "labels": [
+    "Plástico",
+    "Papel",
+    "Metal",
+    "Vidro",
+    "Orgânico/Rejeito"
+   ],
+   "previstos": [
+    "Plástico",
+    "Papel",
+    "Metal",
+    "Vidro",
+    "Orgânico/Rejeito",
+    "nenhum"
+   ],
+   "confusao": [
+    [
+     239,
+     6,
+     7,
+     6,
+     10,
+     0
+    ],
+    [
+     80,
+     364,
+     25,
+     4,
+     37,
+     2
+    ],
+    [
+     65,
+     15,
+     158,
+     6,
+     14,
+     2
+    ],
+    [
+     72,
+     9,
+     6,
+     162,
+     4,
+     1
+    ],
+    [
+     104,
+     23,
+     34,
+     9,
+     327,
+     2
+    ]
+   ]
+  }
+ ],
+ "recortes": {
+  "TrashNet": 0.9235,
+  "TrashBox": 0.8996,
+  "TACO": 0.3
+ },
+ "cenas_taco": {
+  "fotos": 300,
+  "objetos": 640,
+  "achados": 0.1359,
+  "acerto_dos_achados": 0.5402
+ },
+ "como_separado": "Fotos de teste separadas antes do treino e nunca usadas nele: 379 do TrashNet, 1.793 do TrashBox e 300 cenas do TACO (640 objetos).",
+ "historico": [
+  {
+   "data": "2026-10-28",
+   "mudanca": "feat: classificador de material ajustado com recortes reais do TACO"
+  },
+  {
+   "data": "2026-10-28",
+   "mudanca": "feat: classificador de material treinado com TrashNet + TrashBox"
+  },
+  {
+   "data": "2026-10-25",
+   "mudanca": "feat: classificador de material treinado (93,9%) e modo lixeira (15% → 94%)"
+  }
+ ]
+}

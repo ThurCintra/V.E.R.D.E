@@ -1,0 +1,29 @@
+# Teste de acessibilidade (WCAG 2.2 AA, com o axe) em todas as páginas do site, no tema claro e no escuro.
+# Falha com violações sérias ou críticas; o relatório completo fica no log da execução.
+name: Acessibilidade do site
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["**"]
+    paths: ["web/**", ".github/workflows/acessibilidade.yml"]
+
+jobs:
+  axe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npm run a11y

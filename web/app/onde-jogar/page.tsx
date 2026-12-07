@@ -1,14 +1,16 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { LIXEIRAS } from "@/lib/categorias";
 import { DESCARTE, buscar, lixeiraDe, type ItemDescarte } from "@/lib/descarte";
 import { Selo } from "@/components/Lixeira";
+import { cidadeSalva, regraLocal, salvarCidade } from "@/lib/cidade";
 
 const SUGESTOES = ["isopor", "caixa de pizza", "salgadinho", "pilha", "espelho", "caixa de leite", "óleo", "cápsula de café"];
 
-function Ficha({ it }: { it: ItemDescarte }) {
+function Ficha({ it, cidade }: { it: ItemDescarte; cidade: string }) {
   const l = lixeiraDe(it);
+  const local = it.varia && cidade ? regraLocal(cidade, it.id) : undefined;
   return (
     <article className="ficha">
       <div className="ficha-head">
@@ -19,7 +21,14 @@ function Ficha({ it }: { it: ItemDescarte }) {
       {it.antes && <p><b>Antes de jogar:</b> {it.antes}</p>}
       {it.partes && <p><b>Separe as partes:</b> {it.partes}</p>}
       {it.porque && <p><b>Por quê:</b> {it.porque}</p>}
-      {it.varia && <p className="muted small">Pode variar na sua cidade: confira com a prefeitura ou a cooperativa.</p>}
+      {local ? (
+        <p className="local"><b>Em {cidade}:</b> {local.texto}{" "}
+          <span className="muted small">(fonte: {local.regra.fonte}; conferido em {local.regra.verificado.split("-").reverse().join("/")})</span></p>
+      ) : it.varia && (
+        <p className="muted small">
+          Pode variar na sua cidade{cidade ? `: ainda não temos a regra de ${cidade}` : ""}. Confira com a prefeitura ou a cooperativa.
+        </p>
+      )}
     </article>
   );
 }
@@ -27,6 +36,8 @@ function Ficha({ it }: { it: ItemDescarte }) {
 /** Busca "Onde jogar?": digita o nome do item e aparece a ficha. Sem foto e sem internet (o catálogo vai na página). */
 export default function OndeJogar() {
   const [q, setQ] = useState("");
+  const [cidade, setCidade] = useState("");
+  useEffect(() => setCidade(cidadeSalva()), []);
   const achados = useMemo(() => buscar(q), [q]);
   const pegadinhas = useMemo(() => DESCARTE.filter((it) => it.pegadinha), []);
 
@@ -45,12 +56,18 @@ export default function OndeJogar() {
         ))}
       </p>
 
+      <label className="cidade small">
+        Sua cidade (opcional, fica só neste aparelho):{" "}
+        <input value={cidade} onChange={(e) => { setCidade(e.target.value); salvarCidade(e.target.value); }}
+          placeholder="Ex.: Campinas - SP" autoComplete="address-level2" />
+      </label>
+
       <div aria-live="polite">
         {q.trim().length >= 2 && achados.length === 0 && (
           <p className="aviso">Não achei &quot;{q}&quot;. Na dúvida, <b>não jogue no reciclável</b>: um item errado pode
             estragar o lote. Pergunte à cooperativa ou à prefeitura.</p>
         )}
-        <div className="fichas">{achados.map((it) => <Ficha key={it.id} it={it} />)}</div>
+        <div className="fichas">{achados.map((it) => <Ficha key={it.id} it={it} cidade={cidade} />)}</div>
       </div>
 
       {!q && (
@@ -60,7 +77,7 @@ export default function OndeJogar() {
             {LIXEIRAS.map((l) => <li key={l.name}><Selo l={l} /> <span>{l.resumo}</span></li>)}
           </ul>
           <h2 className="subtitulo">Os que mais confundem</h2>
-          <div className="fichas">{pegadinhas.map((it) => <Ficha key={it.id} it={it} />)}</div>
+          <div className="fichas">{pegadinhas.map((it) => <Ficha key={it.id} it={it} cidade={cidade} />)}</div>
           <p className="muted small" style={{ marginTop: 24 }}>
             Rascunho com {DESCARTE.length} itens, a revisar com cooperativas. O destino de alguns muda de cidade para
             cidade. Achou um erro? Avise no repositório do projeto.

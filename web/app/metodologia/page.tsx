@@ -11,11 +11,12 @@ const FATORES: Record<string, { co2: number; kwh: number; agua: number; peso: nu
   "Orgânico/Rejeito": { co2: 0.2, kwh: 0, agua: 0, peso: 100, nota: "só o que for compostado (evita metano no aterro)" },
 };
 
+// Números de reports/ (os mesmos de web/public/modelo.json, gerado por scripts/exportar_modelo_web.py)
 const ACERTO = [
   { onde: "Um objeto por foto, fundo limpo (TrashNet, 379 fotos)", valor: "cerca de 92%" },
-  { onde: "Um objeto por foto, fotos variadas da internet (TrashBox)", valor: "cerca de 90%" },
-  { onde: "Foto com vários objetos (modo normal, TrashBox)", valor: "cerca de 70% a 77%" },
-  { onde: "Lixo de verdade no chão, vários objetos (TACO)", valor: "cerca de metade dos itens" },
+  { onde: "Um objeto por foto, fotos variadas da internet (TrashBox, 1.793 fotos)", valor: "cerca de 90%" },
+  { onde: "Vários objetos na foto (modo normal): TrashNet / TrashBox", valor: "cerca de 81% / 70%" },
+  { onde: "Lixo de verdade no chão, vários objetos (TACO, 640 objetos)", valor: "acha só 1 em cada 7; dos que acha, acerta cerca de metade" },
 ];
 
 export default function Metodologia() {
@@ -59,7 +60,7 @@ export default function Metodologia() {
       </p>
 
       <h2 className="subtitulo" id="limites">Quanto acerta e onde erra</h2>
-      <p>Medido em fotos que o modelo não viu no treino (os números completos estão no README do projeto):</p>
+      <p>Medido em fotos que o modelo não viu no treino (detalhes por lixeira em <a href="/modelo/">Sobre o modelo</a>):</p>
       <ul>
         {ACERTO.map((a) => <li key={a.onde}>{a.onde}: <b>{a.valor}</b></li>)}
       </ul>

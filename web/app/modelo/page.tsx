@@ -1,0 +1,114 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import modelo from "@/public/modelo.json";
+import { api } from "@/lib/api";
+import { CATEGORIAS, br, categoria } from "@/lib/categorias";
+import { Selo } from "@/components/Lixeira";
+
+// web/public/modelo.json é gerado por scripts/exportar_modelo_web.py a partir de reports/ (números medidos).
+type Medicao = (typeof modelo.medicoes)[number];
+const pct = (v: number) => `${br(v * 100, 0)}%`;
+const REJEITO = "Orgânico/Rejeito";
+
+/** Erro crítico: orgânico/rejeito que foi parar numa lixeira de reciclável (contamina o lote). Erro inofensivo:
+ * reciclável na lixeira de outro reciclável (a cooperativa corrige na triagem). */
+function erros(m: Medicao) {
+  const rec = CATEGORIAS.filter((c) => c.name !== REJEITO).map((c) => c.name);
+  let critico = 0, inofensivo = 0, total = 0;
+  m.confusao.forEach((linha, i) => {
+    linha.forEach((n, j) => {
+      total += n;
+      const real = m.labels[i], prev = m.previstos[j];
+      if (real === REJEITO && rec.includes(prev)) critico += n;
+      else if (rec.includes(real) && rec.includes(prev) && real !== prev) inofensivo += n;
+    });
+  });
+  return { critico, inofensivo, total };
+}
+
+function Matriz({ m }: { m: Medicao }) {
+  return (
+    <div className="tabela-wrap">
+      <table className="tabela matriz">
+        <caption className="sr-only">Matriz de confusão: linhas são a lixeira certa, colunas a que o V.E.R.D.E. escolheu</caption>
+        <thead>
+          <tr><th>Certa ↓ / Escolhida →</th>{m.previstos.map((p) => <th key={p}>{p === "nenhum" ? "não achou" : p.split("/")[0]}</th>)}</tr>
+        </thead>
+        <tbody>
+          {m.confusao.map((linha, i) => (
+            <tr key={m.labels[i]}>
+              <th>{categoria(m.labels[i]) ? <Selo l={categoria(m.labels[i])!} curto /> : m.labels[i]}</th>
+              {linha.map((n, j) => <td key={j} className={i === j ? "acerto" : n ? "erro" : ""}>{n}</td>)}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+export default function Modelo() {
+  const [ativo, setAtivo] = useState<string | null>(null);
+  const [aberta, setAberta] = useState(0);
+  useEffect(() => { api.health().then((h) => setAtivo(`${h.model}${h.texture ? ` + ${h.texture}` : ""}`)).catch(() => undefined); }, []);
+  const m = modelo.medicoes[aberta];
+  const e = erros(m);
+
+  return (
+    <article className="texto largo">
+      <h1 className="titulo">Sobre o modelo</h1>
+      <p className="lead muted">O que está rodando, quanto acerta em cada lixeira e o que mudou de uma versão para outra.</p>
+
+      <h2 className="subtitulo">Em uso</h2>
+      <ul>
+        <li><b>Sistema:</b> {modelo.sistema}.</li>
+        <li><b>Classificador de material:</b> <code>{modelo.classificador}</code>{ativo && <> · neste servidor: <code>{ativo}</code></>}</li>
+        <li><b>Conjuntos de teste:</b> {modelo.como_separado}</li>
+      </ul>
+
+      <h2 className="subtitulo">Acerto do sistema inteiro</h2>
+      <div className="periods" role="tablist" aria-label="Conjunto de teste">
+        {modelo.medicoes.map((x, i) => (
+          <button key={i} role="tab" aria-selected={i === aberta} className={i === aberta ? "on" : ""} onClick={() => setAberta(i)}>
+            {x.conjunto.split(":")[0]}, {x.modo}
+          </button>
+        ))}
+      </div>
+      <p><b>{pct(m.acerto)}</b> de acerto em {m.fotos.toLocaleString("pt-BR")} fotos. <span className="muted">{m.conjunto}.</span></p>
+      <ul className="guia">
+        {Object.entries(m.por_lixeira).map(([cat, v]) => {
+          const l = categoria(cat);
+          return <li key={cat}>{l ? <Selo l={l} curto /> : cat} <span>{pct(v)} das vezes na lixeira certa</span></li>;
+        })}
+      </ul>
+      <p>
+        <b>Erros críticos</b> (orgânico ou rejeito numa lixeira de reciclável, que contamina o lote): <b>{e.critico}</b> de {e.total}.{" "}
+        <b>Erros inofensivos</b> (reciclável na lixeira de outro reciclável, que a triagem corrige): <b>{e.inofensivo}</b>.
+      </p>
+      <Matriz m={m} />
+
+      <h2 className="subtitulo">Cenas reais (TACO)</h2>
+      {modelo.cenas_taco && (
+        <p>
+          Em {modelo.cenas_taco.fotos} fotos de lixo no chão ({modelo.cenas_taco.objetos} objetos), o sistema achou só{" "}
+          <b>{pct(modelo.cenas_taco.achados)}</b> dos objetos; dos que achou, acertou a lixeira de{" "}
+          <b>{pct(modelo.cenas_taco.acerto_dos_achados)}</b>. É o ponto mais fraco hoje.
+        </p>
+      )}
+      <p className="muted small">
+        Só o classificador de material, em recortes de um objeto: TrashNet {pct(modelo.recortes.TrashNet)}, TrashBox{" "}
+        {pct(modelo.recortes.TrashBox)}, TACO {pct(modelo.recortes.TACO)}.
+      </p>
+
+      <h2 className="subtitulo">O que mudou (changelog)</h2>
+      <ul>
+        {modelo.historico.map((h) => <li key={h.data + h.mudanca}><b>{h.data.split("-").reverse().join("/")}</b>: {h.mudanca.replace(/^\w+(\(.*?\))?:\s*/, "")}</li>)}
+      </ul>
+      <p className="muted small">
+        Um modelo novo só entra no ar depois de uma pessoa aprovar, e o anterior fica guardado para voltar atrás.
+        Veja também <a href="/metodologia/">Como funciona</a>.
+      </p>
+    </article>
+  );
+}
