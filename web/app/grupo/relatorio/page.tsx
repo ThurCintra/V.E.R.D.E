@@ -8,9 +8,9 @@ import { esquecerMeu, guardarMeu, meusGrupos } from "@/lib/grupo";
 import { Selo } from "@/components/Lixeira";
 
 const NOMES_ATIVIDADE: Record<string, string> = {
-  quiz: "Quiz", arraste: "Arraste para a lixeira", pre: "Pré-teste", pos: "Pós-teste", treinamento: "Treinamento",
+  quiz: "Quiz", arraste: "Arraste para a lixeira", pre: "Pré-teste", pos: "Pós-teste", treinamento: "Treinamento", controle: "Grupo de controle (fotos)",
 };
-const nomeItem = (id: string) => DESCARTE.find((it) => it.id === id)?.nome ?? id;
+const nomeItem = (id: string) => DESCARTE.find((it) => it.id === id)?.nome ?? (id.startsWith("foto:") ? `foto ${id.slice(5)}` : id);
 const pct = (v: number) => `${br(v * 100, 0)}%`;
 const mes = (m: string) => new Date(`${m}-15`).toLocaleDateString("pt-BR", { month: "short", year: "2-digit" });
 

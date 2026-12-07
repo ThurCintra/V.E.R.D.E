@@ -137,6 +137,7 @@ export default function Atividades() {
       {aba === "imprimir" ? (
         <div className="texto">
           <p><a className="btn btn-primary" href="/atividades/etiquetas/">Etiquetas para as lixeiras da escola</a></p>
+          <p><a className="btn" href="/atividades/controle/">Grupo de controle (fotos reais, sem dicas)</a></p>
           <p className="muted">Seis etiquetas (as 5 lixeiras e o Descarte especial) com cor, ícone, padrão e exemplos, para
             imprimir em A4 e colar nas lixeiras. Saem legíveis também em preto e branco, por causa do padrão.</p>
         </div>

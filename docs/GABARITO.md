@@ -50,3 +50,16 @@ O resultado vai para `reports/gabarito.json` e `reports/gabarito.md`, com:
 - itens que o sistema não reconheceu.
 
 As fotos do gabarito **não entram no treino**: só servem para medir. Se entrassem, a medida deixaria de valer.
+
+## Grupo de controle humano (7.3)
+
+Para saber se o sistema ajuda de verdade, compare com pessoas **sem** o aplicativo nas mesmas fotos:
+
+```bash
+python -m src.gabarito controle --pasta gabarito --por-lixeira 4
+```
+
+O comando sorteia 4 fotos de cada lixeira e as copia para `web/public/controle/` com nomes neutros (o nome da pasta
+entregaria a resposta). No site, a atividade **Atividades → Imprimir → Grupo de controle** mostra as fotos uma a
+uma, sem dica e sem dizer se acertou. No modo grupo, o resultado entra somado no relatório do grupo. Essas fotos
+ficam públicas no site, então só use as que a licença do gabarito permite publicar.

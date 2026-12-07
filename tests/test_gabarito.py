@@ -47,3 +47,15 @@ def test_medir_separa_critico_de_inofensivo(tmp_path):
     assert t["n"] == 5 and t["accuracy"] == 0.4
     assert t["erros"] == {"critico": 1, "inofensivo": 1, "nao_reconhecido": 1, "total": 5}
     assert "Erros críticos (contaminam o lote): **1**" in gabarito.markdown(res)
+
+
+def test_amostra_do_grupo_de_controle_nao_entrega_a_resposta(tmp_path):
+    import json
+
+    montar(tmp_path / "g", "centro", {"plastico": 6, "vidro": 2})
+    saida = tmp_path / "controle"
+    fotos = gabarito.exportar_controle(tmp_path / "g", saida, por_lixeira=4)
+    assert sorted(f["lixeira"] for f in fotos) == ["Plástico"] * 4 + ["Vidro"] * 2
+    assert all("plastico" not in f["arquivo"] and "vidro" not in f["arquivo"] for f in fotos)
+    assert json.loads((saida / "fotos.json").read_text(encoding="utf-8")) == fotos
+    assert len(list(saida.glob("*.jpg"))) == 6

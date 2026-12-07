@@ -13,6 +13,7 @@ Uso:
 
     python -m src.gabarito conferir --pasta gabarito   # estrutura, contagem por lixeira, fontes e licença
     python -m src.gabarito medir --pasta gabarito      # acerto por lixeira e por região (reports/gabarito.*)
+    python -m src.gabarito controle --pasta gabarito   # amostra para o grupo de controle humano (7.3)
 
 O relatório separa **erro crítico** (orgânico/rejeito ou descarte especial numa lixeira de reciclável: contamina o
 lote) de **erro inofensivo** (reciclável na lixeira de outro reciclável: a triagem corrige).
@@ -111,6 +112,30 @@ def medir(detector, pasta: str | Path) -> dict:
     }
 
 
+def exportar_controle(pasta: str | Path, saida: str | Path, por_lixeira: int = 4, semente: int = 7) -> list[dict]:
+    """Sorteia ``por_lixeira`` fotos de cada lixeira (todas as regiões) para a atividade /atividades/controle: as
+    mesmas fotos em que o sistema é medido, para comparar pessoas sem ajuda e o sistema (7.3)."""
+    import random
+    import shutil
+
+    saida = Path(saida)
+    shutil.rmtree(saida, ignore_errors=True)
+    saida.mkdir(parents=True)
+    sorteio = random.Random(semente)
+    por_categoria: dict[str, list[tuple[str, Path]]] = {}
+    for regiao, foto, categoria in fotos(Path(pasta)):
+        por_categoria.setdefault(categoria, []).append((regiao, foto))
+    escolhidas = []
+    for categoria, lista in por_categoria.items():
+        for regiao, foto in sorteio.sample(lista, min(por_lixeira, len(lista))):
+            nome = f"{len(escolhidas) + 1:03d}{foto.suffix.lower()}"  # sem o nome da pasta: não entrega a resposta
+            shutil.copyfile(foto, saida / nome)
+            escolhidas.append({"arquivo": nome, "lixeira": categoria, "regiao": regiao})
+    sorteio.shuffle(escolhidas)
+    (saida / "fotos.json").write_text(json.dumps(escolhidas, ensure_ascii=False, indent=1), encoding="utf-8")
+    return escolhidas
+
+
 def markdown(res: dict) -> str:
     linhas = [f"# Gabarito aberto: {res['modo']}", ""]
     for nome, r in [("Total", res["total"])] + sorted(res["regioes"].items()):
@@ -129,9 +154,15 @@ def markdown(res: dict) -> str:
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="o_que", required=True)
-    for nome in ("conferir", "medir"):
+    for nome in ("conferir", "medir", "controle"):
         sub.add_parser(nome).add_argument("--pasta", default="gabarito")
+    sub.choices["controle"].add_argument("--saida", default="web/public/controle")
+    sub.choices["controle"].add_argument("--por-lixeira", type=int, default=4)
     args = parser.parse_args(argv)
+    if args.o_que == "controle":
+        n = len(exportar_controle(args.pasta, args.saida, args.por_lixeira))
+        print(f"{n} fotos em {args.saida} (faça commit para o site publicar)")
+        return
     if args.o_que == "conferir":
         res = conferir(args.pasta)
         for regiao, c in res["contagem"].items():

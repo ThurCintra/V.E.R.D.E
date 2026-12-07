@@ -24,7 +24,7 @@ from src.database import Database
 
 TIPOS = ("turma", "andar", "setor", "grupo")
 ALFABETO = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"  # sem 0/O e 1/I, que confundem quem digita
-ATIVIDADES = ("quiz", "arraste", "pre", "pos", "treinamento")
+ATIVIDADES = ("quiz", "arraste", "pre", "pos", "treinamento", "controle")  # controle: fotos do gabarito (7.3)
 MAX_POR_DIA = 2000  # registros por grupo por dia: um aparelho com defeito não enche o banco
 
 SCHEMA = """
