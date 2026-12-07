@@ -99,7 +99,7 @@ class ReviewCollector:
             cv2.imwrite(str(self.directory / f"{case_id}.jpg"), image)
             lines = []
             for d in detections:
-                if not d.category:
+                if d.category not in CATEGORY_NAMES:  # não é resíduo, ou Descarte especial (fora das classes)
                     continue
                 x1, y1, x2, y2 = d.box
                 lines.append(

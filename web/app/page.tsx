@@ -4,9 +4,10 @@ import { useEffect, useRef, useState } from "react";
 import Camera from "@/components/Camera";
 import Triagem from "@/components/Triagem";
 import { api, type Config, type DetectResult } from "@/lib/api";
-import { CATEGORIAS } from "@/lib/categorias";
+import { LIXEIRAS, falaLixeira } from "@/lib/categorias";
+import { Icone, fundo } from "@/components/Lixeira";
 
-const HEIGHTS = [78, 92, 100, 86, 70];  // as 5 lixeiras do desenho, de alturas diferentes
+const HEIGHTS = [78, 92, 100, 86, 70, 60];  // as lixeiras do desenho, de alturas diferentes
 
 export default function Separar() {
   const [config, setConfig] = useState<Config | null>(null);
@@ -78,23 +79,32 @@ export default function Separar() {
               onChange={(e) => { const f = e.target.files?.[0]; if (f) analyze(f); }} />
           </div>
         )}
-        <p className="muted small" style={{ marginTop: 22 }}>
-          Ou arraste uma foto para cá ·{" "}
+        <p className="limites">
+          <b>Antes de confiar:</b> com <b>um objeto por foto</b>, acerta cerca de 9 em 10 nos testes; com vários objetos
+          juntos, erra bem mais. Ainda confunde vidro com plástico transparente e não vê cacos pequenos nem bitucas.{" "}
+          <a href="/metodologia/#limites">Saiba mais</a>
+        </p>
+        <p className="muted small" style={{ marginTop: 18 }}>
+          Sem foto? <a href="/onde-jogar/">Procure pelo nome em Onde jogar?</a> · Ou arraste uma foto para cá ·{" "}
           <button className="btn-link" onClick={async () => analyze(await fetch("/exemplo.jpg").then((r) => r.blob()))}>
             ver um exemplo</button>
+        </p>
+        <p className="apoio small">
+          O V.E.R.D.E. é <b>apoio</b> à separação: não substitui catadores e cooperativas, que fazem a triagem de verdade.
         </p>
         {config?.public && (
           <p className="muted small">Versão de demonstração. O re-treino com as suas correções fica no{" "}
             <a href={config.desktop_app_url}>aplicativo para Windows</a>.</p>
         )}
       </div>
-      <div className="bins" aria-label="As 5 lixeiras da coleta seletiva">
-        {CATEGORIAS.map((c, i) => (
-          <div key={c.name} className="b" style={{ background: c.hex, color: c.ink, height: `${HEIGHTS[i]}%` }}>
-            {c.name.split("/")[0]}<small>{c.bin}</small>
-          </div>
+      <ul className="bins" aria-label="As 5 lixeiras da coleta seletiva e o Descarte especial">
+        {LIXEIRAS.map((c, i) => (
+          <li key={c.name} className="b" style={{ ...fundo(c), height: `${HEIGHTS[i]}%` }} aria-label={`${falaLixeira(c)}: ${c.resumo}`}>
+            <Icone l={c} size={26} />
+            <span>{c.name === "Descarte especial" ? "Especial" : c.name.split("/")[0]}</span><small>{c.bin}</small>
+          </li>
         ))}
-      </div>
+      </ul>
     </div>
   );
 }

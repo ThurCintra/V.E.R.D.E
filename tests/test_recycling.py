@@ -1,12 +1,18 @@
 import pytest
 
-from src.recycling import CATEGORIES, COCO_RULES, category_from_name
+from src.recycling import BINS, CATEGORIES, COCO_RULES, category_from_name
 
 
 def test_cinco_categorias_com_cores_conama():
     assert list(CATEGORIES) == ["Plástico", "Papel", "Metal", "Vidro", "Orgânico/Rejeito"]
     assert {c.color_name for c in CATEGORIES.values()} == {"vermelha", "azul", "amarela", "verde", "marrom"}
     assert len({c.hex for c in CATEGORIES.values()}) == 5
+
+
+def test_descarte_especial_fora_das_classes_do_modelo():
+    assert list(BINS) == [*CATEGORIES, "Descarte especial"]
+    assert BINS["Descarte especial"].color_name == "laranja"
+    assert "Descarte especial" not in CATEGORIES
 
 
 def test_hex_vira_bgr():
@@ -19,7 +25,7 @@ def test_hex_vira_bgr():
         ("bottle", "Plástico"), ("cup", "Plástico"), ("fork", "Plástico"), ("knife", "Plástico"),
         ("spoon", "Plástico"), ("bowl", "Plástico"), ("wine glass", "Vidro"), ("vase", "Vidro"),
         ("scissors", "Metal"), ("book", "Papel"), ("banana", "Orgânico/Rejeito"), ("apple", "Orgânico/Rejeito"),
-        ("cell phone", "Orgânico/Rejeito"),
+        ("cell phone", "Descarte especial"), ("laptop", "Descarte especial"), ("remote", "Descarte especial"),
     ],
 )
 def test_mapeamento_coco(label, category):

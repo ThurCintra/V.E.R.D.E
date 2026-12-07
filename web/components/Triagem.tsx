@@ -1,14 +1,17 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { api, type Config, type DetectResult } from "@/lib/api";
-import { CATEGORIAS, NAO_RESIDUO, categoria } from "@/lib/categorias";
+import { api, type Config, type DetectResult, type Detection } from "@/lib/api";
+import { FORA, LIXEIRAS, NAO_RESIDUO, OPCOES, certeza, falaLixeira, type Lixeira } from "@/lib/categorias";
+import { alertaPara, dicaPara } from "@/lib/descarte";
 import { cropBox, loadImage } from "@/lib/imagem";
+import { Icone, fundo } from "@/components/Lixeira";
+import Doacao from "@/components/Doacao";
+import { falar, podeFalar } from "@/lib/voz";
 
 type Props = { photoUrl: string; result: DetectResult; config: Config | null; onNew: () => void };
 
-const FORA = { name: NAO_RESIDUO, bin: "fora", hex: "#8a938d", ink: "#ffffff" };
-const LANES = [...CATEGORIAS, FORA];
+const LANES: Lixeira[] = [...LIXEIRAS, FORA];
 
 function sessionId() {
   try {
@@ -19,6 +22,10 @@ function sessionId() {
     return "web";
   }
 }
+
+const certezaDe = (d: Detection) => Math.max(...Object.values(d.probs ?? { x: d.confidence }));
+const nomeDe = (d: Detection) => d.name.charAt(0).toUpperCase() + d.name.slice(1);
+const laneDe = (name: string) => LANES.find((l) => l.name === name) ?? FORA;
 
 /** O resultado como uma triagem: uma coluna por lixeira, cada objeto um cartão. Para corrigir, arraste o cartão
  * para outra coluna (ou escolha no menu do cartão). */
@@ -44,7 +51,8 @@ export default function Triagem({ photoUrl, result, config, onNew }: Props) {
     if (place[i] === lane) return;
     setPlace((p) => p.map((c, k) => (k === i ? lane : c)));
     setSaved(false);
-    if (lane === dets[i].category || !crops[i]) return;
+    // Só as classes que o modelo aprende viram correção (o Descarte especial é decidido pelo nome do objeto)
+    if (lane === dets[i].category || !crops[i] || !OPCOES.includes(lane) || !OPCOES.includes(dets[i].category)) return;
     try {
       await api.correct(crops[i].blob, dets[i], lane, donate, sessionId());
     } catch (e) {
@@ -54,6 +62,7 @@ export default function Triagem({ photoUrl, result, config, onNew }: Props) {
 
   const kept = dets.map((d, i) => ({ ...d, category: place[i] })).filter((d) => d.category !== NAO_RESIDUO);
   const binsUsed = new Set(kept.map((d) => d.category)).size;
+  const duvidas = dets.filter((d, i) => place[i] === d.category && place[i] !== NAO_RESIDUO && certeza(certezaDe(d)).nivel === "baixa").length;
 
   async function register() {
     try {
@@ -64,6 +73,18 @@ export default function Triagem({ photoUrl, result, config, onNew }: Props) {
     }
   }
 
+  function ouvir() {
+    const partes = dets.map((d, i) => {
+      if (place[i] === NAO_RESIDUO) return null;
+      const lane = laneDe(place[i]);
+      const c = certeza(certezaDe(d));
+      const dica = dicaPara(d.label, place[i]);
+      return `Item ${i + 1}, ${d.name}: ${falaLixeira(lane)}${c.nivel === "baixa" ? ", mas não tenho certeza" : ""}.`
+        + (dica?.antes ? ` ${dica.antes}` : "");
+    }).filter(Boolean);
+    falar(partes.length ? partes.join(" ") : "Não achei nenhum resíduo na foto.");
+  }
+
   const W = result.image.width, H = result.image.height, s = Math.max(W, H) / 200;
   return (
     <>
@@ -71,11 +92,21 @@ export default function Triagem({ photoUrl, result, config, onNew }: Props) {
         <div>
           <h2>{dets.length ? `${kept.length} ${kept.length === 1 ? "item" : "itens"}, ${binsUsed} ${binsUsed === 1 ? "lixeira" : "lixeiras"}` : "Nenhum resíduo na foto"}</h2>
           <p className="muted" style={{ margin: "4px 0 0" }}>
-            {dets.length ? "Algum no lugar errado? Arraste o cartão para a lixeira certa." : "Tente uma foto mais de perto, com boa luz."}
+            {dets.length ? "Algum no lugar errado? Arraste o cartão para a lixeira certa ou use o menu do cartão." : "Tente uma foto mais de perto, com boa luz."}
           </p>
         </div>
-        <button className="btn" onClick={onNew}>Nova foto</button>
+        <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+          {podeFalar() && <button className="btn" onClick={ouvir}>Ouvir o resultado</button>}
+          <button className="btn" onClick={onNew}>Nova foto</button>
+        </div>
       </div>
+      {duvidas > 0 && (
+        <p className="aviso" role="status">
+          <b>Não tenho certeza de {duvidas === 1 ? "1 item" : `${duvidas} itens`}.</b> Na dúvida, não jogue: confira a
+          dica do cartão, procure em <a href="/onde-jogar/">Onde jogar?</a> ou pergunte. Um item na lixeira errada pode
+          estragar o lote inteiro.
+        </p>
+      )}
       {error && <p className="error">{error}</p>}
 
       <div className="sort">
@@ -83,7 +114,7 @@ export default function Triagem({ photoUrl, result, config, onNew }: Props) {
           <img src={photoUrl} alt="A foto analisada, com os itens numerados" />
           <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden>
             {dets.map((d, i) => {
-              const lane = LANES.find((l) => l.name === place[i]) ?? FORA;
+              const lane = laneDe(place[i]);
               const cx = d.box.x1 + s * 9, cy = d.box.y1 + s * 9;
               return (
                 <g key={i} opacity={place[i] === NAO_RESIDUO ? 0.35 : 1}>
@@ -100,30 +131,42 @@ export default function Triagem({ photoUrl, result, config, onNew }: Props) {
         <div className="lanes">
           {LANES.map((lane) => {
             const here = dets.map((d, i) => ({ d, i })).filter(({ i }) => place[i] === lane.name);
+            if (lane === FORA && !here.length) return null;
             return (
               <section key={lane.name} className={`lane ${here.length ? "" : "empty"} ${over === lane.name ? "over" : ""}`}
                 onDragOver={(e) => { e.preventDefault(); setOver(lane.name); }}
                 onDragLeave={() => setOver(null)}
                 onDrop={(e) => { e.preventDefault(); setOver(null); move(Number(e.dataTransfer.getData("text/plain")), lane.name); }}
-                aria-label={lane === FORA ? "Não é resíduo" : `Lixeira ${lane.bin}: ${lane.name}`}>
-                <div className="lane-head" style={{ background: lane.hex, color: lane.ink }}>
+                aria-label={`${falaLixeira(lane)}: ${here.length} ${here.length === 1 ? "item" : "itens"}`}>
+                <div className="lane-head" style={fundo(lane)}>
+                  <Icone l={lane} />
                   <span>{lane === FORA ? "Não é resíduo" : <>Lixeira {lane.bin}<br /><small style={{ fontWeight: 500 }}>{lane.name}</small></>}</span>
                   <span className="n">{here.length || ""}</span>
                 </div>
                 <div className="lane-body">
                   {here.length === 0 && <div className="none">vazia</div>}
                   {here.map(({ d, i }) => {
-                    const top = Math.max(...Object.values(d.probs ?? { x: d.confidence }));
+                    const c = certeza(certezaDe(d));
+                    const corrigido = place[i] !== d.category;
+                    const dica = lane === FORA ? undefined : dicaPara(d.label, lane.name);
                     return (
-                      <div key={i} className="obj" draggable onDragStart={(e) => e.dataTransfer.setData("text/plain", String(i))}>
+                      <div key={i} className={`obj ${!corrigido && c.nivel === "baixa" ? "duvida" : ""}`} draggable
+                        onDragStart={(e) => e.dataTransfer.setData("text/plain", String(i))}>
                         {crops[i] ? <img src={crops[i].url} alt="" /> : <div className="ph" />}
                         <div>
                           <b><span className="num" style={{ background: lane.hex, color: lane.ink }}>{i + 1}</span>
-                            {d.name.charAt(0).toUpperCase() + d.name.slice(1)}</b>
-                          <span className="muted small">{Math.round(top * 100)}% de certeza</span>
-                          <select aria-label={`Mover o item ${i + 1} para outra lixeira`} value={place[i]}
+                            {nomeDe(d)}</b>
+                          <span className={`certeza ${corrigido ? "" : c.nivel}`}>
+                            {corrigido ? "você corrigiu" : c.nivel === "baixa" ? "Não tenho certeza" : c.texto}
+                          </span>
+                          {lane !== FORA && alertaPara(d.label, lane.name) && (
+                            <span className="dica alerta"><b>Atenção:</b> {alertaPara(d.label, lane.name)}</span>)}
+                          {dica?.antes && <span className="dica">{dica.antes}</span>}
+                          {dica?.partes && <span className="dica"><b>Separe as partes:</b> {dica.partes}</span>}
+                          {dica?.varia && <span className="dica muted">Pode variar na sua cidade.</span>}
+                          <select aria-label={`Mover o item ${i + 1}, ${d.name}, para outra lixeira`} value={place[i]}
                             onChange={(e) => move(i, e.target.value)}>
-                            {LANES.map((l) => <option key={l.name} value={l.name}>{l === FORA ? "Não é resíduo" : `Lixeira ${l.bin}`}</option>)}
+                            {LANES.map((l) => <option key={l.name} value={l.name}>{l === FORA ? "Não é resíduo" : `Lixeira ${l.bin} (${l.name})`}</option>)}
                           </select>
                         </div>
                       </div>
@@ -138,13 +181,9 @@ export default function Triagem({ photoUrl, result, config, onNew }: Props) {
 
       {kept.length > 0 && (
         <div className="footer-bar">
-          {config?.donations ? (
-            <label className="small muted" style={{ display: "flex", gap: 8, alignItems: "center" }}>
-              <input type="checkbox" checked={donate} onChange={(e) => setDonate(e.target.checked)} />
-              Doar as minhas correções para ensinar o V.E.R.D.E. (só o recorte do objeto)
-            </label>
-          ) : <span className="muted small">Ao registrar, os itens entram no seu impacto.</span>}
-          {saved ? <span style={{ fontWeight: 650 }}>Registrado no seu impacto</span>
+          {config?.donations ? <Doacao checked={donate} onChange={setDonate} />
+            : <span className="muted small">Ao registrar, os itens entram no seu impacto.</span>}
+          {saved ? <span style={{ fontWeight: 650 }} role="status">Registrado no seu impacto</span>
             : <button className="btn btn-primary" onClick={register}>Registrar {kept.length} {kept.length === 1 ? "item" : "itens"}</button>}
         </div>
       )}

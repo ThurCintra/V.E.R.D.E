@@ -12,9 +12,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="pt-BR">
       <body>
+        <a className="pular" href="#conteudo">Pular para o conteúdo</a>
         <div className="shell">
           <Nav />
-          <div className="content"><div className="page">{children}</div></div>
+          <main className="content" id="conteudo"><div className="page">{children}</div></main>
         </div>
       </body>
     </html>

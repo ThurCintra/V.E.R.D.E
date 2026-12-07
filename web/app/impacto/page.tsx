@@ -2,7 +2,8 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { api, type Impact, type Record_ } from "@/lib/api";
-import { CATEGORIAS, br } from "@/lib/categorias";
+import { LIXEIRAS, br } from "@/lib/categorias";
+import { Icone } from "@/components/Lixeira";
 
 const PERIODS = [
   { label: "7 dias", days: 7 },
@@ -37,7 +38,7 @@ function PorDia({ records }: { records: Record_[] }) {
         const x = i * (bw + gap);
         return (
           <g key={day}>
-            {CATEGORIAS.map((c) => {
+            {LIXEIRAS.map((c) => {
               const n = row[c.name] ?? 0;
               if (!n) return null;
               const h = (n / max) * (H - 6);
@@ -68,7 +69,7 @@ export default function Impacto() {
   }, [days]);
 
   const t = impact?.total, eq = impact?.equivalents;
-  const parts = CATEGORIAS.map((c) => ({ ...c, n: records.filter((r) => r.category === c.name).length })).filter((c) => c.n);
+  const parts = LIXEIRAS.map((c) => ({ ...c, n: records.filter((r) => r.category === c.name).length })).filter((c) => c.n);
   return (
     <>
       <div className="periods">
@@ -84,17 +85,19 @@ export default function Impacto() {
         </>
       ) : (
         <>
-          <p className="headline">Você separou {t.items} {t.items === 1 ? "item" : "itens"} e evitou <em>{br(t.co2_kg, 2)} kg de CO₂</em>.</p>
+          <p className="headline">Você separou {t.items} {t.items === 1 ? "item" : "itens"} e evitou cerca de <em>{br(t.co2_kg, 2)} kg de CO₂</em>.</p>
+          <p className="estimativa"><b>Estimativa (ordem de grandeza), não medição.</b> O peso de cada item é uma média e
+            os fatores vêm de referências; o valor real pode ser metade ou o dobro. <a href="/metodologia/#impacto">Como é calculado</a></p>
           <div className="split" aria-label="Itens por lixeira">
             {parts.map((c) => <span key={c.name} title={`${c.name}: ${c.n}`} style={{ width: `${(c.n / t.items) * 100}%`, background: c.hex }} />)}
           </div>
           <div className="legend">
-            {parts.map((c) => <span key={c.name}><span className="dot" style={{ background: c.hex }} />{c.name} · {c.n}</span>)}
+            {parts.map((c) => <span key={c.name}><span className="dot" style={{ background: c.hex }} /><Icone l={c} size={16} />{c.name} · {c.n}</span>)}
           </div>
           <div className="eqs">
-            <div><div className="v">{br(eq.car_km)} km</div><span className="muted">sem usar o carro</span></div>
-            <div><div className="v">{br(t.energy_kwh, 2)} kWh</div><span className="muted">de energia, {br(eq.home_days)} dias de uma casa</span></div>
-            <div><div className="v">{br(t.water_l)} L</div><span className="muted">de água, {br(eq.showers)} banhos de 8 minutos</span></div>
+            <div><div className="v">~{br(eq.car_km)} km</div><span className="muted">sem usar o carro <span className="tag">estimativa</span></span></div>
+            <div><div className="v">~{br(t.energy_kwh, 2)} kWh</div><span className="muted">de energia, {br(eq.home_days)} dias de uma casa <span className="tag">estimativa</span></span></div>
+            <div><div className="v">~{br(t.water_l)} L</div><span className="muted">de água, {br(eq.showers)} banhos de 8 minutos <span className="tag">estimativa</span></span></div>
           </div>
           <div className="panel">
             <p style={{ fontWeight: 650, margin: "0 0 14px" }}>Dia a dia</p>
@@ -104,7 +107,7 @@ export default function Impacto() {
             <a className="btn btn-primary" href={api.url(`/report.pdf${days ? `?days=${days}` : ""}`)}>Baixar relatório (PDF)</a>
             <a className="btn" href={api.url(`/report.csv${days ? `?days=${days}` : ""}`)}>Planilha (CSV)</a>
           </p>
-          <p className="muted small">Pesos e fatores são estimativas médias (EPA WARM e CEMPRE).</p>
+          <p className="muted small">Pesos e fatores são estimativas médias (EPA WARM e CEMPRE). <a href="/metodologia/">Metodologia</a></p>
         </>
       ))}
     </>

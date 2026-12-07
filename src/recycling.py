@@ -3,6 +3,11 @@
 Cores conforme a Resolução CONAMA nº 275/2001: azul (papel), vermelho (plástico), amarelo (metal),
 verde (vidro) e marrom (orgânico). O rejeito (não reciclável, cinza na resolução) fica junto do orgânico,
 na 5ª categoria "Orgânico/Rejeito".
+
+Fora das 5 lixeiras fica o **Descarte especial** (laranja, resíduos perigosos na CONAMA 275/2001): pilhas,
+baterias, lâmpadas, eletrônicos, remédios e óleo vão para logística reversa / ponto de entrega, não para a coleta
+seletiva comum. Ele não é uma classe dos modelos treinados (``CATEGORIES`` continua com as 5); só o detector do COCO
+o usa, para os eletrônicos que reconhece pelo nome. ``BINS`` tem as 6 lixeiras que aparecem para quem usa.
 """
 
 from __future__ import annotations
@@ -31,7 +36,12 @@ METAL = Category("Metal", "amarela", "#F2C200")
 VIDRO = Category("Vidro", "verde", "#2A9D3A")
 ORGANICO = Category("Orgânico/Rejeito", "marrom", "#7B4A1E")
 
+ESPECIAL = Category("Descarte especial", "laranja", "#E8740C")
+
+# As 5 classes dos modelos treinados (a ordem é a das saídas do classificador: não mude)
 CATEGORIES: dict[str, Category] = {c.name: c for c in (PLASTICO, PAPEL, METAL, VIDRO, ORGANICO)}
+# Todas as lixeiras que a pessoa vê: as 5 da coleta seletiva e o Descarte especial
+BINS: dict[str, Category] = {**CATEGORIES, ESPECIAL.name: ESPECIAL}
 RECYCLABLE = (PLASTICO.name, PAPEL.name, METAL.name, VIDRO.name)
 
 
@@ -74,12 +84,13 @@ COCO_RULES: dict[str, CocoRule] = {
     "donut": CocoRule(ORGANICO, 60),
     "cake": CocoRule(ORGANICO, 100),
     "potted plant": CocoRule(ORGANICO, 500),
-    # Rejeito / eletrônicos (vão para ponto de coleta de lixo eletrônico, não para a coleta seletiva)
-    "cell phone": CocoRule(ORGANICO, 180, "lixo eletrônico: levar a ponto de coleta"),
-    "remote": CocoRule(ORGANICO, 120, "lixo eletrônico: levar a ponto de coleta"),
-    "mouse": CocoRule(ORGANICO, 80, "lixo eletrônico: levar a ponto de coleta"),
-    "keyboard": CocoRule(ORGANICO, 600, "lixo eletrônico: levar a ponto de coleta"),
-    "laptop": CocoRule(ORGANICO, 2000, "lixo eletrônico: levar a ponto de coleta"),
+    # Eletrônicos: Descarte especial (logística reversa, ponto de entrega), não a coleta seletiva comum
+    "cell phone": CocoRule(ESPECIAL, 180, "lixo eletrônico: levar a ponto de coleta"),
+    "remote": CocoRule(ESPECIAL, 120, "lixo eletrônico: levar a ponto de coleta"),
+    "mouse": CocoRule(ESPECIAL, 80, "lixo eletrônico: levar a ponto de coleta"),
+    "keyboard": CocoRule(ESPECIAL, 600, "lixo eletrônico: levar a ponto de coleta"),
+    "laptop": CocoRule(ESPECIAL, 2000, "lixo eletrônico: levar a ponto de coleta"),
+    # Rejeito
     "teddy bear": CocoRule(ORGANICO, 200),
     "tie": CocoRule(ORGANICO, 50),
 }
@@ -124,6 +135,7 @@ DEFAULT_WEIGHT_G: dict[str, float] = {
     METAL.name: 20,
     VIDRO.name: 250,
     ORGANICO.name: 100,
+    ESPECIAL.name: 200,
 }
 
 # Palavras-chave para nomes de classes de modelos customizados e de datasets (TACO, TrashNet, Roboflow).

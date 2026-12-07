@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from dataclasses import asdict, dataclass
 
-from src.recycling import METAL, ORGANICO, PAPEL, PLASTICO, VIDRO
+from src.recycling import ESPECIAL, METAL, ORGANICO, PAPEL, PLASTICO, VIDRO
 
 
 @dataclass(frozen=True)
@@ -25,6 +25,8 @@ FACTORS: dict[str, Factors] = {
     METAL.name: Factors(co2_kg=4.0, energy_kwh=12.0, water_l=6.0),  # mistura de latas de aço e alumínio
     VIDRO.name: Factors(co2_kg=0.3, energy_kwh=0.64, water_l=1.0),
     ORGANICO.name: Factors(co2_kg=0.2, energy_kwh=0.0, water_l=0.0),  # só o que for compostado (evita metano)
+    # Logística reversa: o ganho é evitar contaminação (metais pesados, mercúrio), não reciclagem por kg; sem número
+    ESPECIAL.name: Factors(co2_kg=0.0, energy_kwh=0.0, water_l=0.0),
 }
 
 # Para traduzir os números em algo palpável

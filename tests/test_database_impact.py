@@ -64,9 +64,9 @@ def test_impacto_total_soma_as_categorias():
 
 
 def test_todas_as_categorias_tem_fator():
-    from src.recycling import CATEGORIES
+    from src.recycling import BINS
 
-    assert set(FACTORS) == set(CATEGORIES)
+    assert set(FACTORS) == set(BINS)
 
 
 def test_exporta_csv_e_pdf(db):

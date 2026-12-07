@@ -48,7 +48,7 @@ from src.material_classifier import (
 from src.open_vocab import IGNORED_VOCABULARY, VOCAB_CATEGORY, is_open_vocab, load_open_vocab
 from src.paths import CUSTOM_MODEL, DEFAULT_MODEL, TACO_DETECTOR
 from src.preprocess import SceneCalibration, enhance
-from src.recycling import CATEGORIES, COCO_RULES, DEFAULT_WEIGHT_G, METAL, category_from_name
+from src.recycling import BINS, CATEGORIES, COCO_RULES, DEFAULT_WEIGHT_G, ESPECIAL, METAL, category_from_name
 from src.temporal import TemporalVoter
 from src.weights import resolve
 
@@ -83,7 +83,7 @@ class Detection:
 
     @property
     def color_hex(self) -> str | None:
-        return CATEGORIES[self.category].hex if self.category else None
+        return BINS[self.category].hex if self.category else None
 
     def top_probs(self, n: int = 3) -> list[tuple[str, float]]:
         if not self.probs:
@@ -382,6 +382,8 @@ class Detector:
                     continue  # o primeiro detector já achou esse objeto, com um nome que diz mais (banana, garrafa)
                 if label == AGNOSTIC_LABEL:
                     probs = dict(self.agnostic_prior)
+                elif category == ESPECIAL.name:  # fora das 5 classes dos modelos: o nome já decide
+                    probs = {category: float(p)}
                 else:
                     probs = shape_vote(category, float(p)) if category else None
                 detections.append(Detection(label, float(p), box, category, weight, probs=probs))
@@ -446,6 +448,8 @@ class Detector:
 
         A certeza que conta é a da categoria, não a da classe: papelão 45% + papel 40% é Papel com 85%.
         """
+        if any(d.category == ESPECIAL.name for d in detections):
+            return detections  # eletrônico reconhecido pelo nome: a textura não sabe o que é Descarte especial
         (pred,) = self.texture.predict([image])
         category, certainty = top(pred.probs)
         if certainty < self.material_conf:
@@ -469,7 +473,7 @@ class Detector:
 
     def deep_scan(self, image: np.ndarray, det: Detection) -> Detection:
         """Deep Scan síncrono de um objeto de uma foto (o resultado dele decide a categoria)."""
-        if self.scanner is None:
+        if self.scanner is None or det.category == ESPECIAL.name:
             return det
         result = self.scanner.scan_now(crop(image, det.box))
         weight = det.weight_g if result.category == det.category else DEFAULT_WEIGHT_G[result.category]
@@ -523,7 +527,7 @@ class Detector:
             weight = det.weight_g if category == det.category else DEFAULT_WEIGHT_G[category]
             det = replace(det, tracker_id=tid, category=category, weight_g=weight, probs=dict(state.ema),
                           box=self.voter.smoothed_box(state))
-            if self.mode == "ultra" and self.scanner is not None:
+            if self.mode == "ultra" and self.scanner is not None and category != ESPECIAL.name:
                 result = self.scanner.result(tid)
                 if result:
                     weight = det.weight_g if result.category == det.category else DEFAULT_WEIGHT_G[result.category]
@@ -583,7 +587,7 @@ def annotate(image: np.ndarray, detections, track_ids: list[int] | None = None, 
     out = image.copy()
     thickness = max(2, round(min(out.shape[:2]) / 300))
     for i, det in enumerate(detections):
-        color = CATEGORIES[det.category].bgr if det.category else (150, 150, 150)
+        color = BINS[det.category].bgr if det.category else (150, 150, 150)
         x1, y1, x2, y2 = (int(v) for v in det.box)
         cv2.rectangle(out, (x1, y1), (x2, y2), color, thickness)
         if compact:  # "Orgânico/Rejeito" ocuparia meia caixa: só o primeiro nome

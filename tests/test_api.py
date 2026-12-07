@@ -24,7 +24,7 @@ def test_health_e_categorias(client):
         "pipeline": "coco",
     }
     cats = client.get("/categories").json()
-    assert [c["color"] for c in cats] == ["vermelha", "azul", "amarela", "verde", "marrom"]
+    assert [c["color"] for c in cats] == ["vermelha", "azul", "amarela", "verde", "marrom", "laranja"]
 
 
 def test_detect_devolve_classificacao_coordenadas_e_lixeira(client, coco_samples, db):

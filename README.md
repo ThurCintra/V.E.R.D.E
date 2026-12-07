@@ -16,6 +16,15 @@ de Windows (instalador sem administrador), pelo código-fonte ou em Docker.
 | Vidro            | verde `#2A9D3A`       |
 | Orgânico/Rejeito | marrom `#7B4A1E`      |
 
+Fora das 5 lixeiras, o **Descarte especial** (laranja `#E8740C`, resíduos perigosos na CONAMA 275/2001): pilhas,
+baterias, lâmpadas, eletrônicos, remédios e óleo vão para logística reversa ou ponto de entrega, não para a coleta
+seletiva comum. Não é uma classe dos modelos treinados: o detector o usa para os eletrônicos que reconhece pelo nome
+(celular, notebook, teclado, mouse, controle remoto), e a busca *Onde jogar?* do site cobre o resto.
+
+> **O V.E.R.D.E. é apoio à separação; não substitui catadores e cooperativas**, que fazem a triagem de verdade, e
+> não deve ser usado para fiscalizar ou punir moradores. Os números de CO₂, energia e água são estimativas (ordem de
+> grandeza), não medição. Veja a página *Como funciona* do site.
+
 ## Estrutura
 
 ```

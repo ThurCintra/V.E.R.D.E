@@ -45,7 +45,12 @@ def to_pdf(records: list[dict], period: str = "Todo o histórico") -> bytes:
     pdf.set_font("Helvetica", "", 10)
     pdf.cell(0, 6, f"Período: {period}", new_x="LMARGIN", new_y="NEXT")
     pdf.cell(0, 6, f"Gerado em {datetime.now():%d/%m/%Y %H:%M}", new_x="LMARGIN", new_y="NEXT")
-    pdf.ln(4)
+    pdf.ln(2)
+    # O aviso vem antes dos números, não no rodapé: CO2, energia e água são ordem de grandeza
+    pdf.set_font("Helvetica", "B", 10)
+    pdf.multi_cell(0, 5, "ESTIMATIVA (ordem de grandeza), NÃO MEDIÇÃO: o peso de cada item é uma média e os fatores "
+                         "por kg vêm de referências (EPA WARM, CEMPRE). Use para acompanhar tendências.")
+    pdf.ln(3)
 
     pdf.set_font("Helvetica", "B", 12)
     pdf.cell(0, 8, "Resumo", new_x="LMARGIN", new_y="NEXT")
@@ -53,9 +58,9 @@ def to_pdf(records: list[dict], period: str = "Todo o histórico") -> bytes:
     for line in (
         f"Itens detectados: {total['items']}",
         f"Peso estimado: {_fmt(total['weight_kg'], 3)} kg",
-        f"CO2 evitado: {_fmt(total['co2_kg'])} kg (= {_fmt(eq['car_km'], 1)} km de carro)",
-        f"Energia economizada: {_fmt(total['energy_kwh'])} kWh (= {_fmt(eq['home_days'], 1)} dias de uma casa)",
-        f"Água poupada: {_fmt(total['water_l'], 1)} L (= {_fmt(eq['showers'], 1)} banhos de 8 min)",
+        f"CO2 evitado (estimativa): {_fmt(total['co2_kg'])} kg (= {_fmt(eq['car_km'], 1)} km de carro)",
+        f"Energia economizada (estimativa): {_fmt(total['energy_kwh'])} kWh (= {_fmt(eq['home_days'], 1)} dias de uma casa)",
+        f"Água poupada (estimativa): {_fmt(total['water_l'], 1)} L (= {_fmt(eq['showers'], 1)} banhos de 8 min)",
     ):
         pdf.cell(0, 6, line, new_x="LMARGIN", new_y="NEXT")
     pdf.ln(4)

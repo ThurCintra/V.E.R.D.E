@@ -29,7 +29,7 @@ from src import community, paths
 from src.database import Database
 from src.detector import DEEP_SCAN_RANGE, Detector, best_waste, load_image
 from src.impact import compute_impact
-from src.recycling import CATEGORIES, label_pt
+from src.recycling import BINS, label_pt
 from src.review import ReviewCollector, review_reasons
 
 MAX_UPLOAD_BYTES = 15 * 1024 * 1024
@@ -113,7 +113,7 @@ def create_app(
 
     @api.get("/categories")
     def categories():
-        return [{"name": c.name, "color": c.color_name, "hex": c.hex} for c in CATEGORIES.values()]
+        return [{"name": c.name, "color": c.color_name, "hex": c.hex} for c in BINS.values()]
 
     @api.post("/detect")
     async def detect(
@@ -151,7 +151,7 @@ def create_app(
         best = best_waste(detections)
         action_json = None
         if best:
-            cat = CATEGORIES[best.category]
+            cat = BINS[best.category]
             action_json = {
                 "category": cat.name,
                 "bin": f"{cat.name} (lixeira {cat.color_name})",
@@ -173,7 +173,7 @@ def create_app(
     def add_history(request: Request, body: HistoryIn):
         """Registra no histórico os itens que a pessoa confirmou (botão "Registrar no meu impacto")."""
         db_ = request.app.state.db
-        valid = [it for it in body.items if it.category in CATEGORIES]
+        valid = [it for it in body.items if it.category in BINS]
         for it in valid:
             db_.add(it.label, it.category, it.confidence, it.weight_g, body.source)
         return {"saved": len(valid)}
