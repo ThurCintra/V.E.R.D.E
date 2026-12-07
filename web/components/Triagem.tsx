@@ -8,8 +8,9 @@ import { cropBox, loadImage } from "@/lib/imagem";
 import { Icone, fundo } from "@/components/Lixeira";
 import Doacao from "@/components/Doacao";
 import { falar, podeFalar } from "@/lib/voz";
+import { registrar } from "@/lib/fila";
 
-type Props = { photoUrl: string; result: DetectResult; config: Config | null; onNew: () => void };
+type Props = { photoUrl: string; result: DetectResult; config: Config | null; onNew: () => void; segundos?: number; grupo?: boolean };
 
 const LANES: Lixeira[] = [...LIXEIRAS, FORA];
 
@@ -29,13 +30,13 @@ const laneDe = (name: string) => LANES.find((l) => l.name === name) ?? FORA;
 
 /** O resultado como uma triagem: uma coluna por lixeira, cada objeto um cartão. Para corrigir, arraste o cartão
  * para outra coluna (ou escolha no menu do cartão). */
-export default function Triagem({ photoUrl, result, config, onNew }: Props) {
+export default function Triagem({ photoUrl, result, config, onNew, segundos, grupo = false }: Props) {
   const dets = result.detections;
   const [place, setPlace] = useState<string[]>(() => dets.map((d) => d.category));
   const [crops, setCrops] = useState<{ blob: Blob; url: string }[]>([]);
   const [over, setOver] = useState<string | null>(null);
   const [donate, setDonate] = useState(false);
-  const [saved, setSaved] = useState(false);
+  const [saved, setSaved] = useState<false | "enviado" | "na fila">(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -66,8 +67,7 @@ export default function Triagem({ photoUrl, result, config, onNew }: Props) {
 
   async function register() {
     try {
-      await api.register(kept.map(({ label, category, confidence, weight_g }) => ({ label, category, confidence, weight_g })));
-      setSaved(true);
+      setSaved(await registrar(kept.map(({ label, category, confidence, weight_g }) => ({ label, category, confidence, weight_g }))));
     } catch (e) {
       setError((e as Error).message);
     }
@@ -92,12 +92,13 @@ export default function Triagem({ photoUrl, result, config, onNew }: Props) {
         <div>
           <h2>{dets.length ? `${kept.length} ${kept.length === 1 ? "item" : "itens"}, ${binsUsed} ${binsUsed === 1 ? "lixeira" : "lixeiras"}` : "Nenhum resíduo na foto"}</h2>
           <p className="muted" style={{ margin: "4px 0 0" }}>
+            {segundos !== undefined && <>Analisado em {segundos.toLocaleString("pt-BR", { maximumFractionDigits: 1 })} s. </>}
             {dets.length ? "Algum no lugar errado? Arraste o cartão para a lixeira certa ou use o menu do cartão." : "Tente uma foto mais de perto, com boa luz."}
           </p>
         </div>
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
           {podeFalar() && <button className="btn" onClick={ouvir}>Ouvir o resultado</button>}
-          <button className="btn" onClick={onNew}>Nova foto</button>
+          <button className={`btn ${grupo ? "btn-primary btn-big" : ""}`} onClick={onNew}>{grupo ? "Próximo item" : "Nova foto"}</button>
         </div>
       </div>
       {duvidas > 0 && (
@@ -181,9 +182,10 @@ export default function Triagem({ photoUrl, result, config, onNew }: Props) {
 
       {kept.length > 0 && (
         <div className="footer-bar">
-          {config?.donations ? <Doacao checked={donate} onChange={setDonate} />
+          {config?.donations && !grupo ? <Doacao checked={donate} onChange={setDonate} />
             : <span className="muted small">Ao registrar, os itens entram no seu impacto.</span>}
-          {saved ? <span style={{ fontWeight: 650 }} role="status">Registrado no seu impacto</span>
+          {saved ? <span style={{ fontWeight: 650 }} role="status">
+            {saved === "enviado" ? "Registrado no seu impacto" : "Sem internet: guardado, envio quando a conexão voltar"}</span>
             : <button className="btn btn-primary" onClick={register}>Registrar {kept.length} {kept.length === 1 ? "item" : "itens"}</button>}
         </div>
       )}

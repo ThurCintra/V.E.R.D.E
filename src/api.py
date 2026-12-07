@@ -305,8 +305,13 @@ def create_app(
     app.include_router(api)  # /detect, /impact… como sempre (ESP32, scripts)
     app.include_router(api, prefix="/api")  # a interface web
     if web_dir is not None and (web_dir / "index.html").is_file():
+        import mimetypes
+
         from fastapi.staticfiles import StaticFiles
 
+        # O service worker só registra com JavaScript de verdade (no Windows, o registro às vezes diz text/plain)
+        mimetypes.add_type("text/javascript", ".js")
+        mimetypes.add_type("application/manifest+json", ".webmanifest")
         app.mount("/", StaticFiles(directory=web_dir, html=True), name="web")
     return app
 

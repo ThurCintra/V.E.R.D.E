@@ -8,6 +8,7 @@ import { LIXEIRAS, falaLixeira } from "@/lib/categorias";
 import { Icone, fundo } from "@/components/Lixeira";
 
 const HEIGHTS = [78, 92, 100, 86, 70, 60];  // as lixeiras do desenho, de alturas diferentes
+const LENTO_MS = 6000;  // depois disso, avisa que a conexão está lenta
 
 export default function Separar() {
   const [config, setConfig] = useState<Config | null>(null);
@@ -17,21 +18,39 @@ export default function Separar() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [over, setOver] = useState(false);
+  const [segundos, setSegundos] = useState<number | undefined>();
+  const [lento, setLento] = useState(false);
+  const [grupo, setGrupo] = useState(false);
   const input = useRef<HTMLInputElement>(null);
 
   useEffect(() => { api.config().then(setConfig).catch(() => undefined); }, []);
+  // Modo grupo: um aparelho para a turma ou a equipe (letra grande, "Próximo item", sem doação). Fica no aparelho.
+  useEffect(() => { try { setGrupo(localStorage.getItem("verde-grupo") === "1"); } catch { /* padrão */ } }, []);
+  useEffect(() => {
+    document.documentElement.dataset.grupo = grupo ? "1" : "";
+    try { localStorage.setItem("verde-grupo", grupo ? "1" : "0"); } catch { /* idem */ }
+  }, [grupo]);
 
   async function analyze(file: Blob) {
     setCamera(false);
     setError(null);
     setResult(null);
     setPhoto(URL.createObjectURL(file));
+    if (!navigator.onLine) {
+      setError("Sem internet, a foto não pode ser analisada agora. A busca Onde jogar? funciona sem internet; o aplicativo para Windows analisa fotos sem conexão.");
+      return;
+    }
     setBusy(true);
+    setLento(false);
+    const inicio = performance.now();
+    const aviso = setTimeout(() => setLento(true), LENTO_MS);
     try {
       setResult(await api.detect(file));
+      setSegundos((performance.now() - inicio) / 1000);
     } catch (e) {
-      setError((e as Error).message);
+      setError(e instanceof TypeError ? "Não consegui falar com o servidor. Confira a internet e tente de novo." : (e as Error).message);
     } finally {
+      clearTimeout(aviso);
       setBusy(false);
     }
   }
@@ -42,7 +61,7 @@ export default function Separar() {
     setError(null);
   }
 
-  if (photo && result) return <Triagem photoUrl={photo} result={result} config={config} onNew={reset} />;
+  if (photo && result) return <Triagem photoUrl={photo} result={result} config={config} onNew={reset} segundos={segundos} grupo={grupo} />;
 
   if (photo) {
     return (
@@ -51,6 +70,7 @@ export default function Separar() {
         <div style={{ display: "grid", gap: 16, alignContent: "start" }}>
           {busy && <div style={{ display: "flex", gap: 12, alignItems: "center", fontSize: "1.2rem", fontWeight: 650 }}>
             <div className="spinner" /> Separando os itens da foto...</div>}
+          {busy && lento && <p className="aviso" role="status">A conexão está lenta. Pode levar mais alguns segundos.</p>}
           {error && <><p className="error">{error}</p><div><button className="btn" onClick={reset}>Tentar outra foto</button></div></>}
         </div>
       </div>
@@ -89,6 +109,10 @@ export default function Separar() {
           <button className="btn-link" onClick={async () => analyze(await fetch("/exemplo.jpg").then((r) => r.blob()))}>
             ver um exemplo</button>
         </p>
+        <label className="grupo-toggle small">
+          <input type="checkbox" checked={grupo} onChange={(e) => setGrupo(e.target.checked)} />
+          Modo grupo: um aparelho para a turma ou a equipe (letra grande, botão &quot;Próximo item&quot;, sem doação)
+        </label>
         <p className="apoio small">
           O V.E.R.D.E. é <b>apoio</b> à separação: não substitui catadores e cooperativas, que fazem a triagem de verdade.
         </p>

@@ -16,6 +16,8 @@ def web(detector, db, tmp_path, monkeypatch):
     out = tmp_path / "out"
     out.mkdir()
     (out / "index.html").write_text("<h1>V.E.R.D.E.</h1>", encoding="utf-8")
+    (out / "sw.js").write_text("self.addEventListener('fetch', () => {});", encoding="utf-8")
+    (out / "manifest.webmanifest").write_text("{}", encoding="utf-8")
     with TestClient(create_app(detector=detector, db=db, review=None, web_dir=out)) as c:
         yield c
 
@@ -32,6 +34,12 @@ def test_serve_a_interface_e_a_api_em_api(web):
         "public": False, "donations": False, "retrain": True,
         "desktop_app_url": paths.DESKTOP_APP_URL,
     }
+
+
+def test_serve_o_service_worker_e_o_manifesto(web):
+    """Sem o tipo certo, o navegador não registra o service worker e o site não funciona offline."""
+    assert "javascript" in web.get("/sw.js").headers["content-type"]
+    assert web.get("/manifest.webmanifest").headers["content-type"].startswith("application/manifest+json")
 
 
 def test_registra_no_historico_e_gera_relatorio(web):
