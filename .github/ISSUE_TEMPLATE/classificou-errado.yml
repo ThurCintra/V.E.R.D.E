@@ -1,0 +1,44 @@
+name: Classificou errado
+description: O V.E.R.D.E. pôs um item na lixeira errada
+title: "[Classificação] "
+labels: ["classificou errado"]
+body:
+  - type: markdown
+    attributes:
+      value: "Não envie fotos com pessoas, rostos, placas, documentos ou o endereço da sua casa. Recorte só o objeto."
+  - type: input
+    id: objeto
+    attributes:
+      label: O que era o objeto?
+      placeholder: "Ex.: copo de plástico transparente"
+    validations:
+      required: true
+  - type: dropdown
+    id: escolhida
+    attributes:
+      label: Em qual lixeira o V.E.R.D.E. pôs?
+      options: [Plástico (vermelha), Papel (azul), Metal (amarela), Vidro (verde), Orgânico/Rejeito (marrom), Descarte especial (laranja), Não achou o objeto]
+    validations:
+      required: true
+  - type: dropdown
+    id: certa
+    attributes:
+      label: Em qual deveria ir?
+      options: [Plástico (vermelha), Papel (azul), Metal (amarela), Vidro (verde), Orgânico/Rejeito (marrom), Descarte especial (laranja), Não sei]
+    validations:
+      required: true
+  - type: dropdown
+    id: onde
+    attributes:
+      label: Onde aconteceu?
+      options: [Site, Aplicativo para Windows, Vídeo/câmera ao vivo]
+  - type: dropdown
+    id: foto
+    attributes:
+      label: Como era a foto?
+      options: [Um objeto só, Vários objetos juntos, Lixo no chão ou numa pilha]
+  - type: textarea
+    id: detalhes
+    attributes:
+      label: Mais detalhes (opcional)
+      description: Luz, fundo, se o objeto estava sujo ou amassado. Pode anexar o recorte do objeto.

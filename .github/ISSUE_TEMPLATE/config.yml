@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Falha de segurança
+    url: https://github.com/ThurCintra/V.E.R.D.E/security/advisories/new
+    about: Avise em particular, não numa Issue pública (veja SECURITY.md).

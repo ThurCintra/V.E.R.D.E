@@ -1,0 +1,30 @@
+name: Dica de descarte
+description: Uma dica do "Onde jogar?" está errada ou falta um item
+title: "[Dica] "
+labels: ["dica de descarte"]
+body:
+  - type: input
+    id: item
+    attributes:
+      label: Qual item?
+      placeholder: "Ex.: caixa de ovos"
+    validations:
+      required: true
+  - type: textarea
+    id: correcao
+    attributes:
+      label: O que está errado ou faltando?
+    validations:
+      required: true
+  - type: input
+    id: fonte
+    attributes:
+      label: De onde vem a informação?
+      description: Prefeitura, cooperativa, fabricante, legislação. Com link, se tiver.
+    validations:
+      required: true
+  - type: input
+    id: cidade
+    attributes:
+      label: Vale só para uma cidade? Qual?
+      placeholder: "Ex.: Campinas - SP (deixe em branco se vale para todo o Brasil)"
