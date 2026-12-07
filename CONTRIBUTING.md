@@ -9,6 +9,10 @@ Abra uma Issue com o modelo **"Classificou errado"**. Diga o que era o objeto, e
 em qual deveria ir. **Não envie fotos com pessoas, rostos, placas, documentos ou o endereço da sua casa.** Recorte só
 o objeto.
 
+## É de uma cooperativa e quer medir o sistema com o lixo da sua região?
+
+Veja [docs/GABARITO.md](docs/GABARITO.md): fotos separadas por vocês, só para medir (nunca para treinar).
+
 ## Achou um erro numa dica de descarte?
 
 Abra uma Issue com o modelo **"Dica de descarte"**. O catálogo fica em `web/lib/descarte.ts`. Diga de onde vem a
