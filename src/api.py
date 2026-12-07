@@ -51,14 +51,31 @@ class HistoryIn(BaseModel):
     source: str = "web"
     grupo: str | None = None  # código da turma/andar/setor (src/grupos.py)
 
+    model_config = {"json_schema_extra": {"examples": [{
+        "items": [{"label": "bottle", "category": "Plástico", "confidence": 0.91, "weight_g": 30}],
+        "source": "esp32", "grupo": "VERDE-7B-K3QX",
+    }]}}
+
 
 class GrupoIn(BaseModel):
     nome: str
     tipo: str = "turma"
 
+    model_config = {"json_schema_extra": {"examples": [{"nome": "7º ano B", "tipo": "turma"}]}}
+
 
 class EntrarIn(BaseModel):
     apelido: str
+
+    model_config = {"json_schema_extra": {"examples": [{"apelido": "tartaruga"}]}}
+
+
+class AuditoriaIn(BaseModel):
+    lixeira: str
+    itens: int
+    errados: int
+
+    model_config = {"json_schema_extra": {"examples": [{"lixeira": "Plástico", "itens": 40, "errados": 3}]}}
 
 
 class AtividadeIn(BaseModel):
@@ -66,6 +83,35 @@ class AtividadeIn(BaseModel):
     acertos: int
     total: int
     erros: list[str] = []
+
+    model_config = {"json_schema_extra": {"examples": [{"tipo": "quiz", "acertos": 8, "total": 10, "erros": ["pizza-caixa"]}]}}
+
+
+class Limite:
+    """Limite de fotos por minuto, por IP, em POST /detect (a rota cara). Quem tem uma chave (``X-API-Key``, lista
+    em ``WASTE_API_KEYS``) não tem limite. ``WASTE_LIMITE_POR_MINUTO=0`` desliga."""
+
+    def __init__(self, por_minuto: int | None = None, chaves: str | None = None):
+        self.por_minuto = int(os.environ.get("WASTE_LIMITE_POR_MINUTO", 30)) if por_minuto is None else por_minuto
+        self.chaves = {c.strip() for c in (chaves if chaves is not None else os.environ.get("WASTE_API_KEYS", "")).split(",") if c.strip()}
+        self._vistos: dict[str, list[float]] = {}
+        self._lock = threading.Lock()
+
+    def confere(self, ip: str, chave: str | None) -> None:
+        if not self.por_minuto or (chave and chave in self.chaves):
+            return
+        agora = time.monotonic()
+        with self._lock:
+            janela = [t for t in self._vistos.get(ip, []) if agora - t < 60]
+            if len(janela) >= self.por_minuto:
+                self._vistos[ip] = janela
+                raise HTTPException(429, f"Muitas fotos seguidas: o limite é {self.por_minuto} por minuto. "
+                                         "Espere um pouco ou peça uma chave (veja docs/API.md).",
+                                    headers={"Retry-After": str(int(60 - (agora - janela[0])) + 1)})
+            janela.append(agora)
+            self._vistos[ip] = janela
+            if len(self._vistos) > 10000:  # não cresce sem fim
+                self._vistos = {k: v for k, v in self._vistos.items() if v and agora - v[-1] < 60}
 
 
 def _period(days: int | None) -> datetime | None:
@@ -92,6 +138,7 @@ def create_app(
         app.state.uploader = community.Uploader()
         app.state.retrain = {"running": False, "epoch": 0, "total": 0, "result": None, "error": None}
         app.state.last_ping = None
+        app.state.limite = Limite()
         yield
         if db is None:
             app.state.db.close()
@@ -99,7 +146,11 @@ def create_app(
     app = FastAPI(
         title="V.E.R.D.E. - API",
         version="1.2.0",
-        description="Classifica resíduos nas 5 categorias da coleta seletiva e indica a lixeira certa.",
+        description=(
+            "Classifica resíduos nas 5 categorias da coleta seletiva (mais o descarte especial) e indica a lixeira "
+            "certa. Exemplos de uso em `docs/API.md`. POST /detect tem limite de fotos por minuto por IP; com uma "
+            "chave no cabeçalho `X-API-Key` não há limite. Os números de impacto são estimativas, não medições."
+        ),
         lifespan=lifespan,
     )
     origins = [o.strip() for o in os.environ.get("WASTE_CORS_ORIGINS", "*").split(",") if o.strip()]
@@ -145,7 +196,10 @@ def create_app(
             description="Um resíduo por foto (lixeira). Vazio: decide sozinho, foto a foto",
         ),
         deep_scan: bool = Query(False, description="Confere de novo, com calma, os itens duvidosos"),
+        x_api_key: str | None = Header(None, description="Chave opcional: sem limite de fotos por minuto"),
     ):
+        """Detecta e classifica os resíduos de uma foto. Ex.: `curl -F file=@foto.jpg "http://localhost:8000/detect?save=false"`"""
+        request.app.state.limite.confere(request.client.host if request.client else "?", x_api_key)
         data = await file.read()
         if len(data) > MAX_UPLOAD_BYTES:
             raise HTTPException(413, "Imagem maior que 15 MB")
@@ -267,6 +321,16 @@ def create_app(
                             headers={"Content-Disposition": f'attachment; filename="{nome}.pdf"'})
         raise HTTPException(404, "Use relatorio.csv ou relatorio.pdf")
 
+    @api.post("/grupos/{codigo}/auditorias")
+    def auditoria_grupo(request: Request, codigo: str, body: AuditoriaIn, x_chave_grupo: str | None = Header(None)):
+        """Conferência de um lote (só quem tem a chave): quantos itens estavam na lixeira errada."""
+        _dono(request, codigo, x_chave_grupo)
+        try:
+            request.app.state.grupos.registrar_auditoria(codigo, body.lixeira, body.itens, body.errados)
+        except ValueError as err:
+            raise HTTPException(400, str(err)) from err
+        return {"ok": True}
+
     @api.delete("/grupos/{codigo}")
     def apagar_grupo(request: Request, codigo: str, x_chave_grupo: str | None = Header(None)):
         """Apaga o grupo e tudo o que foi registrado nele."""
@@ -317,6 +381,7 @@ def create_app(
             image = load_image(await file.read())
         except ValueError as err:
             raise HTTPException(400, str(err)) from err
+        request.app.state.db.count_correction(predicted, correct)  # só a contagem (7.5), sem a foto
         if paths.PUBLIC:
             donated = donate and request.app.state.uploader.send(
                 image, predicted, correct, label, json.loads(probs or "{}"), session)
@@ -324,6 +389,12 @@ def create_app(
         h, w = image.shape[:2]
         CorrectionStore(paths.CORRECTIONS_DIR).add(image, (0, 0, w, h), predicted, correct, label, "web")
         return {"saved": True, "donated": False}
+
+    @api.get("/corrections/rates")
+    def correction_rates(request: Request):
+        """Correções por categoria (só contagens): quantos itens o sistema mandou para cada lixeira e quantos as
+        pessoas corrigiram. Mostrado na página "Sobre o modelo"."""
+        return request.app.state.db.correction_rates()
 
     @api.get("/corrections")
     def corrections_summary():

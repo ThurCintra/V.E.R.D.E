@@ -82,3 +82,33 @@ def test_site_publico_nao_guarda_e_so_doa_com_consentimento(web, tmp_path, monke
 def test_categoria_desconhecida_na_correcao(web):
     r = web.post("/api/corrections", files={"file": ("c.jpg", jpg(), "image/jpeg")}, data={"correct": "Ouro"})
     assert r.status_code == 400
+
+
+def test_correcoes_viram_contagem_por_categoria(web):
+    files = lambda: {"file": ("c.jpg", jpg(), "image/jpeg")}
+    web.post("/api/history", json={"items": [{"label": "cup", "category": "Plástico"}] * 4})
+    web.post("/api/corrections", files=files(), data={"predicted": "Plástico", "correct": "Metal"})
+    web.post("/api/corrections", files=files(), data={"predicted": "Plástico", "correct": "Metal"})
+    web.post("/api/corrections", files=files(), data={"predicted": "Plástico", "correct": "Plástico"})
+    taxas = web.get("/api/corrections/rates").json()
+    assert taxas == {"Plástico": {"registrados": 4, "confirmados": 1, "corrigidos": 2, "para": {"Metal": 2}, "taxa": 0.5}}
+
+
+def test_limite_de_fotos_por_minuto_e_chave(web):
+    from src.api import Limite
+
+    web.app.state.limite = Limite(por_minuto=2, chaves="segredo")
+    files = lambda: {"file": ("c.jpg", jpg(), "image/jpeg")}
+    assert web.post("/api/detect?save=false", files=files()).status_code == 200
+    assert web.post("/api/detect?save=false", files=files()).status_code == 200
+    r = web.post("/api/detect?save=false", files=files())
+    assert r.status_code == 429 and int(r.headers["Retry-After"]) > 0
+    ok = web.post("/api/detect?save=false", files=files(), headers={"X-API-Key": "segredo"})
+    assert ok.status_code == 200
+
+
+def test_openapi_tem_exemplos():
+    from src.api import GrupoIn, HistoryIn
+
+    assert HistoryIn.model_json_schema()["examples"][0]["items"][0]["category"] == "Plástico"
+    assert GrupoIn.model_json_schema()["examples"] == [{"nome": "7º ano B", "tipo": "turma"}]

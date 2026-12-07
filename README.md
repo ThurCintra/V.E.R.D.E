@@ -446,6 +446,8 @@ bem iluminado e ocupando boa parte da foto continua sendo o que mais acerta.
 | `WASTE_OV_PRECISION`   | f32    | `bf16` = mais rápido em Xeon com AMX, com 98 de 99 fotos iguais         |
 | `WASTE_HF_MODEL`       | —      | especialista de textura do Hugging Face no lugar do classificador local (não medido) |
 | `WASTE_PUBLIC`         | auto   | 1 = modo site público (no servidor da API do site)                      |
+| `WASTE_LIMITE_POR_MINUTO` | 30 | fotos por minuto por IP em `POST /detect`; 0 = sem limite              |
+| `WASTE_API_KEYS`       | —      | chaves (separadas por vírgula) que passam do limite, no cabeçalho `X-API-Key` |
 
 ## Corrigindo os erros e re-treinando
 
@@ -609,7 +611,8 @@ O visual (cores e temas claro e escuro) está em `web/app/globals.css`; cada pá
 
 ## API REST
 
-Documentação interativa em `http://localhost:8000/docs`.
+Documentação interativa em `http://localhost:8000/docs`. Todas as rotas, a chave opcional, o limite de fotos por
+minuto e exemplos em curl e Python: [docs/API.md](docs/API.md).
 
 | Método | Rota          | Descrição                                      |
 | ------ | ------------- | ---------------------------------------------- |

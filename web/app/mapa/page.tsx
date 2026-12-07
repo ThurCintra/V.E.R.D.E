@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
 import { TIPOS, buscarPontos, geocodificar, type Ponto, type Tipo } from "@/lib/pontos";
 import { br } from "@/lib/categorias";
+import Lembrete from "@/components/Lembrete";
 
 const Mapa = dynamic(() => import("@/components/Mapa"), { ssr: false, loading: () => <div className="mapa" /> });
 
@@ -126,6 +127,7 @@ export default function PaginaMapa() {
               </div>
             </div>
           )}
+          <Lembrete />
           <p className="muted small" style={{ marginTop: 18 }}>
             Dados © colaboradores do OpenStreetMap (licença ODbL). Um ponto fechou ou está errado? Corrija no OpenStreetMap:
             vale para todo mundo. Horários e o que cada ponto aceita podem estar desatualizados; na dúvida, ligue antes.

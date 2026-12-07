@@ -97,3 +97,18 @@ def test_banco_antigo_ganha_a_coluna_grupo(tmp_path):
     db = Database(path)
     assert db.records()[0]["grupo"] is None
     db.close()
+
+
+def test_conferencia_de_lote_da_a_taxa_de_contaminacao(client):
+    criado = client.post("/grupos", json={"nome": "Bloco A", "tipo": "andar"}).json()
+    url, chave = f"/grupos/{criado['codigo']}", {"X-Chave-Grupo": criado["chave"]}
+    lote = {"lixeira": "Plástico", "itens": 40, "errados": 3}
+    assert client.post(f"{url}/auditorias", json=lote).status_code == 403  # sem a chave, não
+    assert client.post(f"{url}/auditorias", json=lote, headers=chave).json() == {"ok": True}
+    client.post(f"{url}/auditorias", json={**lote, "itens": 60, "errados": 7}, headers=chave)
+    assert client.post(f"{url}/auditorias", json={**lote, "errados": 41}, headers=chave).status_code == 400
+    assert client.post(f"{url}/auditorias", json={**lote, "lixeira": "Ouro"}, headers=chave).status_code == 400
+    c = client.get(f"{url}/relatorio", headers=chave).json()["contaminacao"]
+    assert c == {"Plástico": {"lotes": 2, "itens": 100, "errados": 10, "taxa": 0.1}}
+    client.delete(url, headers=chave)
+    assert client.app.state.db._conn.execute("SELECT COUNT(*) FROM grupo_auditorias").fetchone() == (0,)

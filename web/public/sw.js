@@ -4,7 +4,7 @@
 // - /api nunca é guardada (a análise da foto precisa do servidor).
 // Ao instalar, baixa todas as páginas e os arquivos que elas usam, então a busca "Onde jogar?" funciona offline
 // mesmo que a pessoa nunca a tenha aberto. Mude VERSAO para forçar a limpeza do cache antigo.
-const VERSAO = "verde-v4";
+const VERSAO = "verde-v5";
 const PAGINAS = ["/", "/onde-jogar/", "/impacto/", "/ensinar/", "/metodologia/", "/modelo/", "/privacidade/",
   "/atividades/", "/atividades/etiquetas/", "/mapa/",
   "/grupo/", "/grupo/relatorio/"];

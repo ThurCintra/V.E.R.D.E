@@ -40,8 +40,12 @@ export type RelatorioGrupo = {
   atividades: Record<string, { vezes: number; acertos: number; total: number }>;
   pre_pos: { pre: number | null; pos: number | null };
   participantes: number;
+  contaminacao: Record<string, { lotes: number; itens: number; errados: number; taxa: number }>;
   impacto: Impact;
 };
+export type TaxasCorrecao = Record<string, {
+  registrados: number; confirmados: number; corrigidos: number; para: Record<string, number>; taxa: number | null;
+}>;
 
 export type Retrain = {
   running: boolean;
@@ -95,6 +99,12 @@ export const api = {
     if (!r.ok) throw new Error("Não consegui gerar o arquivo. Confira a chave do grupo.");
     return r.blob();
   },
+  auditoriaGrupo: (codigo: string, chave: string, lixeira: string, itens: number, errados: number) =>
+    call<{ ok: boolean }>(`/grupos/${encodeURIComponent(codigo)}/auditorias`, {
+      method: "POST", headers: { "Content-Type": "application/json", "X-Chave-Grupo": chave },
+      body: JSON.stringify({ lixeira, itens, errados }),
+    }),
+  taxasCorrecao: () => call<TaxasCorrecao>("/corrections/rates"),
   apagarGrupo: (codigo: string, chave: string) =>
     call<{ apagado: string }>(`/grupos/${encodeURIComponent(codigo)}`, { method: "DELETE", headers: { "X-Chave-Grupo": chave } }),
   history: (days?: number) => call<Record_[]>(`/history${days ? `?days=${days}` : ""}`),

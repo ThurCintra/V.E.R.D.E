@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import modelo from "@/public/modelo.json";
-import { api } from "@/lib/api";
+import { api, type TaxasCorrecao } from "@/lib/api";
 import { CATEGORIAS, br, categoria } from "@/lib/categorias";
 import { Selo } from "@/components/Lixeira";
 
@@ -51,6 +51,8 @@ function Matriz({ m }: { m: Medicao }) {
 export default function Modelo() {
   const [ativo, setAtivo] = useState<string | null>(null);
   const [aberta, setAberta] = useState(0);
+  const [taxas, setTaxas] = useState<TaxasCorrecao | null>(null);
+  useEffect(() => { api.taxasCorrecao().then(setTaxas).catch(() => undefined); }, []);
   useEffect(() => { api.health().then((h) => setAtivo(`${h.model}${h.texture ? ` + ${h.texture}` : ""}`)).catch(() => undefined); }, []);
   const m = modelo.medicoes[aberta];
   const e = erros(m);
@@ -100,6 +102,30 @@ export default function Modelo() {
         Só o classificador de material, em recortes de um objeto: TrashNet {pct(modelo.recortes.TrashNet)}, TrashBox{" "}
         {pct(modelo.recortes.TrashBox)}, TACO {pct(modelo.recortes.TACO)}.
       </p>
+
+      <h2 className="subtitulo">Correções de quem usa</h2>
+      <p className="small muted">
+        Quando alguém aperta "O sistema errou?", contamos só o par (o que o sistema disse → o que a pessoa disse), sem a
+        foto. Não é uma medição de acerto: quem corrige é quem notou o erro.
+      </p>
+      {!taxas ? <p className="muted small">Sem conexão com o servidor.</p> : Object.keys(taxas).length === 0 ? (
+        <p className="muted small">Nenhuma correção registrada neste servidor ainda.</p>
+      ) : (
+        <ul className="guia">
+          {Object.entries(taxas).map(([cat, t]) => {
+            const l = categoria(cat);
+            const destino = Object.entries(t.para).sort((a, b) => b[1] - a[1])[0];
+            return (
+              <li key={cat}>{l ? <Selo l={l} curto /> : cat}{" "}
+                <span>{t.corrigidos} {t.corrigidos === 1 ? "correção" : "correções"}
+                  {t.taxa !== null && <> em {t.registrados} registrados ({pct(t.taxa)})</>}
+                  {destino && <>; mais comum: era {destino[0]}</>}
+                  {t.confirmados > 0 && <>; {t.confirmados} confirmados</>}</span>
+              </li>
+            );
+          })}
+        </ul>
+      )}
 
       <h2 className="subtitulo">O que mudou (changelog)</h2>
       <ul>

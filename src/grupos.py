@@ -44,6 +44,14 @@ CREATE TABLE IF NOT EXISTS grupo_atividades (
     total     INTEGER NOT NULL,
     erros     TEXT NOT NULL  -- JSON: ids do catálogo (web/lib/descarte.ts) que o grupo errou
 );
+CREATE TABLE IF NOT EXISTS grupo_auditorias (  -- conferência de um lote: quantos itens estavam na lixeira errada
+    id       INTEGER PRIMARY KEY AUTOINCREMENT,
+    grupo    TEXT NOT NULL REFERENCES grupos (codigo) ON DELETE CASCADE,
+    ts       TEXT NOT NULL,
+    lixeira  TEXT NOT NULL,
+    itens    INTEGER NOT NULL,
+    errados  INTEGER NOT NULL
+);
 CREATE TABLE IF NOT EXISTS grupo_participantes (
     grupo       TEXT NOT NULL REFERENCES grupos (codigo) ON DELETE CASCADE,
     apelido_hash TEXT NOT NULL,
@@ -115,6 +123,7 @@ class Grupos:
             self._conn.execute("DELETE FROM detections WHERE grupo = ?", (codigo,))
             self._conn.execute("DELETE FROM grupo_atividades WHERE grupo = ?", (codigo,))
             self._conn.execute("DELETE FROM grupo_participantes WHERE grupo = ?", (codigo,))
+            self._conn.execute("DELETE FROM grupo_auditorias WHERE grupo = ?", (codigo,))
             self._conn.execute("DELETE FROM grupos WHERE codigo = ?", (codigo,))
 
     # ---------------------------------------------------------------- participar
@@ -146,6 +155,27 @@ class Grupos:
                 "INSERT INTO grupo_atividades (grupo, ts, tipo, acertos, total, erros) VALUES (?, ?, ?, ?, ?, ?)",
                 (normalizar_codigo(codigo), _agora(), tipo, acertos, total, json.dumps([str(e)[:60] for e in erros[:200]])),
             )
+
+    def registrar_auditoria(self, codigo: str, lixeira: str, itens: int, errados: int) -> None:
+        """Conferência manual de um lote (5.4): a taxa de contaminação é o que a indústria e a prefeitura pedem."""
+        from src.recycling import BINS
+
+        if lixeira not in BINS:
+            raise ValueError(f"Lixeira desconhecida: {lixeira}")
+        if not 0 <= errados <= itens <= 100000 or itens == 0:
+            raise ValueError("Itens e errados inválidos")
+        with self._lock, self._conn:
+            self._conn.execute(
+                "INSERT INTO grupo_auditorias (grupo, ts, lixeira, itens, errados) VALUES (?, ?, ?, ?, ?)",
+                (normalizar_codigo(codigo), _agora(), lixeira, itens, errados),
+            )
+
+    def contaminacao(self, codigo: str) -> dict:
+        rows = self._conn.execute(
+            "SELECT lixeira, COUNT(*), SUM(itens), SUM(errados) FROM grupo_auditorias WHERE grupo = ? GROUP BY lixeira",
+            (normalizar_codigo(codigo),),
+        ).fetchall()
+        return {lx: {"lotes": n, "itens": i, "errados": e, "taxa": round(e / i, 4)} for lx, n, i, e in rows}
 
     # ---------------------------------------------------------------- relatório (1 página)
     def relatorio(self, codigo: str) -> dict:
@@ -182,5 +212,6 @@ class Grupos:
             "atividades": por_tipo,
             "pre_pos": {"pre": media(pre), "pos": media(pos)},
             "participantes": participantes,
+            "contaminacao": self.contaminacao(codigo),
             "impacto": compute_impact(self.db.totals_by_category(grupo=codigo)),
         }

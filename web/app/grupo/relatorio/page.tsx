@@ -21,6 +21,7 @@ export default function RelatorioDoGrupo() {
   const [chave, setChave] = useState("");
   const [rel, setRel] = useState<RelatorioGrupo | null>(null);
   const [erro, setErro] = useState<string | null>(null);
+  const [lote, setLote] = useState({ lixeira: LIXEIRAS[0].name, itens: "", errados: "" });
 
   async function abrir(c = codigo, k = chave) {
     setErro(null);
@@ -52,6 +53,18 @@ export default function RelatorioDoGrupo() {
       URL.revokeObjectURL(a.href);
     } catch (e) {
       setErro((e as Error).message);
+    }
+  }
+
+  async function conferir(e: React.FormEvent) {
+    e.preventDefault();
+    if (!rel) return;
+    try {
+      await api.auditoriaGrupo(rel.grupo.codigo, chave, lote.lixeira, Number(lote.itens), Number(lote.errados));
+      setLote({ ...lote, itens: "", errados: "" });
+      await abrir(rel.grupo.codigo, chave);
+    } catch (err) {
+      setErro((err as Error).message);
     }
   }
 
@@ -152,6 +165,29 @@ export default function RelatorioDoGrupo() {
           {rel.pre_pos.pre !== null && (
             <p><b>Pré-teste:</b> {pct(rel.pre_pos.pre)}{rel.pre_pos.pos !== null && <> · <b>Pós-teste:</b> {pct(rel.pre_pos.pos)}</>}</p>
           )}
+        </section>
+        <section>
+          <h2 className="subtitulo">Contaminação das lixeiras</h2>
+          {Object.keys(rel.contaminacao).length === 0 ? (
+            <p className="muted small">Nenhum lote conferido. Abra a lixeira, conte os itens e quantos estavam no lugar
+              errado: é o número que cooperativas e prefeituras usam.</p>
+          ) : (
+            <ul className="guia">{Object.entries(rel.contaminacao).map(([lx, c]) => {
+              const l = categoria(lx);
+              return <li key={lx}>{l ? <Selo l={l} curto /> : lx} <span>{pct(c.taxa)} no lugar errado ({c.errados} de {c.itens}, {c.lotes}{" "}
+                {c.lotes === 1 ? "lote" : "lotes"})</span></li>;
+            })}</ul>
+          )}
+          <form className="form-linha nao-imprimir" onSubmit={conferir}>
+            <label>Lixeira<select value={lote.lixeira} onChange={(e) => setLote({ ...lote, lixeira: e.target.value })}>
+              {LIXEIRAS.map((l) => <option key={l.name} value={l.name}>{l.name}</option>)}
+            </select></label>
+            <label>Itens no lote<input type="number" min={1} inputMode="numeric" required value={lote.itens}
+              onChange={(e) => setLote({ ...lote, itens: e.target.value })} /></label>
+            <label>No lugar errado<input type="number" min={0} max={Number(lote.itens) || undefined} inputMode="numeric" required
+              value={lote.errados} onChange={(e) => setLote({ ...lote, errados: e.target.value })} /></label>
+            <button className="btn" type="submit">Registrar conferência</button>
+          </form>
         </section>
       </div>
 

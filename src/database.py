@@ -22,6 +22,13 @@ CREATE TABLE IF NOT EXISTS detections (
     grupo       TEXT               -- código da turma/andar/setor (src/grupos.py); NULL = uso individual
 );
 CREATE INDEX IF NOT EXISTS idx_detections_ts ON detections (ts);
+-- Só contagens das correções (sem foto, sem quem corrigiu): quantas vezes o sistema disse X e a pessoa disse Y
+CREATE TABLE IF NOT EXISTS correction_counts (
+    predicted TEXT NOT NULL,
+    correct   TEXT NOT NULL,
+    n         INTEGER NOT NULL,
+    PRIMARY KEY (predicted, correct)
+);
 """
 
 COLUMNS = ("id", "ts", "source", "label", "category", "confidence", "weight_g", "track_id", "grupo")
@@ -91,6 +98,33 @@ class Database:
             f"SELECT category, COUNT(*), SUM(weight_g) FROM detections{where} GROUP BY category", params
         )
         return {cat: {"items": n, "weight_kg": (w or 0) / 1000} for cat, n, w in cur.fetchall()}
+
+    def count_correction(self, predicted: str | None, correct: str) -> None:
+        with self._lock, self._conn:
+            self._conn.execute(
+                "INSERT INTO correction_counts (predicted, correct, n) VALUES (?, ?, 1)"
+                " ON CONFLICT (predicted, correct) DO UPDATE SET n = n + 1",
+                (predicted or "", correct),
+            )
+
+    def correction_rates(self) -> dict[str, dict]:
+        """Por categoria que o sistema deu: quantos itens foram registrados, quantos a pessoa confirmou e quantos
+        corrigiu (e para onde). A taxa é corrigidos / registrados: um sinal, não uma medição de acerto."""
+        registered = {cat: n for cat, n in self._conn.execute("SELECT category, COUNT(*) FROM detections GROUP BY category")}
+        out: dict[str, dict] = {}
+        for predicted, correct, n in self._conn.execute("SELECT predicted, correct, n FROM correction_counts"):
+            if not predicted:
+                continue
+            row = out.setdefault(predicted, {"registrados": registered.get(predicted, 0), "confirmados": 0,
+                                             "corrigidos": 0, "para": {}})
+            if predicted == correct:
+                row["confirmados"] += n
+            else:
+                row["corrigidos"] += n
+                row["para"][correct] = row["para"].get(correct, 0) + n
+        for row in out.values():
+            row["taxa"] = round(row["corrigidos"] / row["registrados"], 4) if row["registrados"] else None
+        return out
 
     def clear(self) -> None:
         with self._lock, self._conn:
