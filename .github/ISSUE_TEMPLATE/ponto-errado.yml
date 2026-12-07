@@ -1,0 +1,24 @@
+name: Ponto de entrega errado ou fechado
+description: Um ponto da camada curada do mapa (cooperativa, catador, ecoponto) fechou ou está com dado errado
+title: "Ponto errado: "
+labels: ["mapa"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Obrigado! Não escreva telefone ou endereço de pessoas, só do ponto. Para pontos do OpenStreetMap, corrija
+        direto no openstreetmap.org: vale para todo mundo.
+  - type: dropdown
+    id: problema
+    attributes:
+      label: O que aconteceu?
+      options: ["Fechou", "Mudou de endereço", "Horário errado", "Não aceita o que diz", "Outro"]
+    validations:
+      required: true
+  - type: textarea
+    id: detalhes
+    attributes:
+      label: Detalhes
+      description: Quando você foi, o que viu, qual é o dado certo (se souber).
+    validations:
+      required: true

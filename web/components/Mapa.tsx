@@ -40,7 +40,7 @@ export default function Mapa({ centro, pontos, selecionado, onSelecionar }: Prop
       .bindTooltip("Você está aqui").addTo(c);
     pontos.forEach((p, i) => {
       const on = p.id === selecionado;
-      leaflet.circleMarker([p.lat, p.lon], { radius: on ? 11 : 8, color: "#16211B", weight: 2, fillColor: on ? "#E8740C" : "#2A9D3A", fillOpacity: 0.95 })
+      leaflet.circleMarker([p.lat, p.lon], { radius: on ? 11 : 8, color: "#16211B", weight: 2, fillColor: on ? "#E8740C" : p.curado ? "#1D4ED8" : "#2A9D3A", fillOpacity: 0.95 })
         .bindTooltip(`${i + 1}. ${p.nome}`)
         .on("click", () => onSelecionar(p.id))
         .addTo(c);

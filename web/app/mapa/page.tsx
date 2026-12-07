@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { TIPOS, buscarPontos, geocodificar, type Ponto, type Tipo } from "@/lib/pontos";
 import { br } from "@/lib/categorias";
 import Lembrete from "@/components/Lembrete";
+import { curadosPerto, linkPontoErrado } from "@/lib/curados";
 
 const Mapa = dynamic(() => import("@/components/Mapa"), { ssr: false, loading: () => <div className="mapa" /> });
 
@@ -27,9 +28,17 @@ export default function PaginaMapa() {
     let vivo = true;
     setBusy(true);
     setErro(null);
-    buscarPontos(tipo, lugar, raio)
-      .then((p) => { if (vivo) { setPontos(p); setSelecionado(null); } })
-      .catch((e) => vivo && setErro(e instanceof TypeError ? "Sem conexão com o OpenStreetMap." : (e as Error).message))
+    // os curados (cooperativas e pontos oficiais) vêm primeiro; se o OpenStreetMap falhar, eles continuam
+    Promise.allSettled([curadosPerto(tipo, lugar, raio), buscarPontos(tipo, lugar, raio)])
+      .then(([curados, osm]) => {
+        if (!vivo) return;
+        setPontos([...(curados.status === "fulfilled" ? curados.value : []), ...(osm.status === "fulfilled" ? osm.value : [])]);
+        setSelecionado(null);
+        if (osm.status === "rejected") {
+          const e = osm.reason;
+          setErro(e instanceof TypeError ? "Sem conexão com o OpenStreetMap." : (e as Error).message);
+        }
+      })
       .finally(() => vivo && setBusy(false));
     return () => { vivo = false; };
   }, [tipo, lugar, raio]);
@@ -111,14 +120,23 @@ export default function PaginaMapa() {
                     <li key={p.id} className={p.id === selecionado ? "on" : ""}>
                       <button className="mapa-ponto" onClick={() => setSelecionado(p.id)} aria-pressed={p.id === selecionado}>
                         <b>{p.nome}</b> <span className="muted small">· {br(p.distanciaKm, 1)} km</span>
+                        {p.curado && <span className={`selo-ponto${p.curado.naoConfirmado ? " velho" : ""}`}>
+                          {p.curado.tipo}{p.curado.naoConfirmado ? " · não confirmado" : ""}</span>}
                       </button>
                       {p.id === selecionado && (
                         <div className="small">
                           {p.endereco && <p>{p.endereco}</p>}
                           {p.aceita.length > 0 && <p><b>Aceita:</b> {p.aceita.join(", ")}</p>}
                           {p.horario && <p><b>Horário:</b> {p.horario}</p>}
+                          {p.curado?.telefone && <p><b>Telefone:</b> <a href={`tel:${p.curado.telefone.replace(/[^\d+]/g, "")}`}>{p.curado.telefone}</a></p>}
+                          {p.curado && (
+                            <p className="muted">Verificado em {new Date(`${p.curado.verificadoEm}T12:00:00`).toLocaleDateString("pt-BR")} ({p.curado.fonte})
+                              {p.curado.naoConfirmado && <>: faz mais de 6 meses, ligue antes de ir</>}.</p>
+                          )}
                           <p><a href={`https://www.openstreetmap.org/directions?to=${p.lat},${p.lon}`} target="_blank" rel="noreferrer">Como chegar</a>
-                            {" · "}<a href={p.url} target="_blank" rel="noreferrer">ver ou corrigir no OpenStreetMap</a></p>
+                            {" · "}{p.curado
+                              ? <a href={linkPontoErrado(p)} target="_blank" rel="noreferrer">este ponto fechou ou está errado</a>
+                              : <a href={p.url} target="_blank" rel="noreferrer">ver ou corrigir no OpenStreetMap</a>}</p>
                         </div>
                       )}
                     </li>
@@ -129,7 +147,8 @@ export default function PaginaMapa() {
           )}
           <Lembrete />
           <p className="muted small" style={{ marginTop: 18 }}>
-            Dados © colaboradores do OpenStreetMap (licença ODbL). Um ponto fechou ou está errado? Corrija no OpenStreetMap:
+            Pontos em azul: cooperativas, catadores e pontos oficiais que aceitaram aparecer, com a data da última
+            verificação. Dados © colaboradores do OpenStreetMap (licença ODbL). Um ponto fechou ou está errado? Corrija no OpenStreetMap:
             vale para todo mundo. Horários e o que cada ponto aceita podem estar desatualizados; na dúvida, ligue antes.
           </p>
         </>

@@ -33,7 +33,8 @@ export type Ponto = {
   endereco?: string;
   operador?: string;
   distanciaKm: number;
-  url: string;
+  url: string; // no OpenStreetMap; vazio nos pontos curados
+  curado?: { tipo: string; telefone?: string; verificadoEm: string; fonte: string; naoConfirmado: boolean };
 };
 
 type Elemento = { type: string; id: number; lat?: number; lon?: number; center?: { lat: number; lon: number }; tags?: Record<string, string> };
