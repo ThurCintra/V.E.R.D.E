@@ -32,7 +32,8 @@ const base = `http://127.0.0.1:${server.address().port}`;
 const browser = await chromium.launch();
 let falhas = 0;
 for (const esquema of ["light", "dark"]) {
-  const page = await browser.newPage({ colorScheme: esquema });
+  const context = await browser.newContext({ colorScheme: esquema });  // o axe exige uma página de um contexto
+  const page = await context.newPage();
   for (const rota of PAGINAS) {
     await page.goto(base + rota, { waitUntil: "networkidle" });
     const { violations } = await new AxeBuilder({ page })
@@ -47,7 +48,7 @@ for (const esquema of ["light", "dark"]) {
     }
     falhas += graves.length;
   }
-  await page.close();
+  await context.close();
 }
 await browser.close();
 server.close();
