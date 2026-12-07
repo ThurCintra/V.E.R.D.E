@@ -673,3 +673,11 @@ docker compose up -d --build                 # interface e API em :8000
 - `mesa_garrafas_banana.jpg` e `mesa_vinho.jpg`: fotos do COCO tiradas do coco128, licença CC BY 4.0.
 - `synthetic.jpg`: imagem sintética.
 - `esteira.mp4`: uma foto atravessando a tela, para testar a contagem sem repetição.
+
+## Licença
+
+- **Código:** MIT (arquivo `LICENSE`). Pode usar, mudar e distribuir, citando o V.E.R.D.E.
+- **Dados do projeto** (catálogo de descarte em `web/lib/descarte.ts`, medições em `reports/` e `web/public/modelo.json`):
+  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.pt_BR), citando o V.E.R.D.E.
+- **Datasets e fotos de terceiros** (TrashNet, TrashBox, TACO, COCO) e os modelos treinados com eles seguem as
+  licenças originais de cada um (veja as seções acima). Pontos do mapa: © colaboradores do OpenStreetMap, ODbL.
