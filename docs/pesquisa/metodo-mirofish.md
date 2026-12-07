@@ -12,6 +12,12 @@ de dezembro de 2026. Troque o que está entre `{{chaves}}`.
 > serve para antecipar reações e organizar hipóteses, **não é dado de pesquisa**. Toda conclusão importante tem
 > de ser confirmada com pessoas reais (etapa 5).
 
+> **Modo automático.** Com a skill `pesquisa-mirofish` instalada no Claude Code (`~/.claude/skills/pesquisa-mirofish/`),
+> basta mandar o link de um repositório público na conversa: o Claude lê o repositório, escreve a semente, sobe o
+> MiroFish, roda a simulação, entrevista as personas e entrega o `plano-de-atualizacoes.md` (etapas 1 a 4), tudo em
+> `Desktop\pesquisas\<nome-do-repo>\`. Precisa do `.env` do MiroFish com as chaves preenchidas e do PC ligado
+> durante a simulação.
+
 ---
 
 ## Etapa 1: descrição do projeto (a "semente")
