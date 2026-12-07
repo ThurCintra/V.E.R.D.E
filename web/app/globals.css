@@ -260,3 +260,57 @@ html[data-grupo="1"] .obj img, html[data-grupo="1"] .obj .ph { width: 72px; heig
 html[data-grupo="1"] .obj { grid-template-columns: 72px minmax(0, 1fr); }
 html[data-grupo="1"] .lane-head { font-size: 1.15rem; }
 html[data-grupo="1"] .sort-head h2 { font-size: 2.4rem; }
+
+/* Atividades: quiz, arraste, projetor */
+.quiz { display: grid; gap: 6px; }
+.quiz-n { margin: 0; }
+.quiz-item { font-size: clamp(1.8rem, 4vw, 3rem); font-weight: 800; letter-spacing: -0.02em; margin: 0; line-height: 1.1; }
+.quiz-opcoes { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; margin-top: 10px; }
+.quiz-op { border: 0; border-radius: 18px; padding: 16px 10px; display: flex; flex-direction: column; align-items: center; gap: 4px;
+  font-weight: 750; font-size: 1rem; cursor: pointer; text-shadow: 0 1px 2px rgba(0,0,0,0.25); outline-offset: 3px; }
+.quiz-op small { font-weight: 500; opacity: 0.9; }
+.quiz-op:disabled { cursor: default; opacity: 0.45; }
+.quiz-op.certa, .quiz-op.errada, .quiz-op[aria-pressed="true"] { opacity: 1; }
+.quiz-op.certa { box-shadow: 0 0 0 4px var(--text); }
+.quiz-op.errada { box-shadow: 0 0 0 4px var(--muted); text-decoration: line-through; }
+.quiz-feedback { margin-top: 14px; background: var(--surface); border: 1px solid var(--border); border-radius: 18px; padding: 16px 18px; }
+.quiz-feedback p { margin: 0 0 8px; }
+.quiz-veredito { font-size: 1.3rem; font-weight: 800; }
+.arraste-itens { display: flex; flex-wrap: wrap; gap: 8px; min-height: 48px; }
+.arraste-item { border: 2px solid var(--border); background: var(--surface); border-radius: 12px; padding: 10px 14px; font-weight: 650; cursor: grab; }
+.arraste-item.on { border-color: var(--text); background: var(--surface-2); }
+.arraste-lixeiras { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-top: 16px; }
+.arraste-lixeira { background: var(--surface); border: 1px solid var(--border); border-radius: 18px; min-height: 150px; overflow: hidden; }
+.arraste-boca { width: 100%; border: 0; padding: 12px; display: flex; gap: 8px; align-items: center; font-weight: 750; cursor: pointer;
+  text-shadow: 0 1px 2px rgba(0,0,0,0.25); }
+.arraste-boca:disabled { cursor: default; }
+.arraste-lixeira ul { list-style: none; margin: 0; padding: 8px 12px; display: grid; gap: 4px; font-size: 0.9rem; }
+.arraste-lixeira li { display: flex; gap: 6px; justify-content: space-between; flex-wrap: wrap; }
+.arraste-lixeira li.certo { font-weight: 700; }
+.arraste-lixeira li.errado span { text-decoration: line-through; }
+.palco.projetor { background: var(--bg); padding: 32px 48px; overflow: auto; font-size: 1.35rem; }
+.palco.projetor .quiz-item { font-size: clamp(3rem, 7vw, 6rem); }
+.palco.projetor .quiz-op { font-size: 1.5rem; padding: 26px 10px; }
+
+/* Etiquetas para imprimir */
+.etiquetas { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; margin-top: 20px; }
+.etiqueta { border: 2px solid var(--border); border-radius: 22px; overflow: hidden; background: var(--surface); }
+.etiqueta-topo { display: flex; gap: 20px; align-items: center; padding: 24px; text-shadow: 0 1px 2px rgba(0,0,0,0.25); }
+.etiqueta-nome { font-size: 2.2rem; font-weight: 850; margin: 0; line-height: 1.05; }
+.etiqueta-cor { margin: 4px 0 0; font-size: 1.2rem; font-weight: 600; }
+.etiqueta-corpo { padding: 16px 24px 20px; font-size: 1.05rem; }
+.etiqueta-corpo p { margin: 0 0 8px; }
+@media print {
+  .rail, .nao-imprimir, .pular, .offline, .a11y { display: none !important; }
+  .shell { display: block; }
+  .page { padding: 0; max-width: none; }
+  body { background: #fff; color: #000; }
+  .etiquetas { display: block; margin: 0; }
+  .etiqueta { break-after: page; border: 3px solid #000; height: 26cm; display: flex; flex-direction: column; background: #fff; color: #000; }
+  .etiqueta-topo { padding: 48px 40px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .etiqueta-topo svg { width: 220px; height: 220px; }
+  .etiqueta-nome { font-size: 4rem; }
+  .etiqueta-cor { font-size: 2rem; }
+  .etiqueta-corpo { font-size: 1.6rem; padding: 32px 40px; }
+  .etiqueta .muted { color: #333; }
+}

@@ -10,6 +10,7 @@ const ICON = {
   impacto: "M12 21c-4.5-2-7-6-7-10a7 7 0 0 1 14 0c0 4-2.5 8-7 10zM12 21V10",
   ensinar: "M3 9l9-5 9 5-9 5-9-5zM7 11.5V16c0 1.5 2.5 3 5 3s5-1.5 5-3v-4.5",
   onde: "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM21 21l-5-5",
+  atividades: "M4 4h16v12H4zM8 20h8M12 16v4M8 9l2 2 4-4",
   sobre: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 11v6M12 7.5v.5",
 };
 
@@ -17,6 +18,7 @@ const LINKS = [
   { href: "/", label: "Separar", icon: ICON.separar },
   { href: "/onde-jogar/", label: "Onde jogar?", icon: ICON.onde },
   { href: "/impacto/", label: "Impacto", icon: ICON.impacto },
+  { href: "/atividades/", label: "Atividades", icon: ICON.atividades },
   { href: "/ensinar/", label: "Ensinar", icon: ICON.ensinar },
   { href: "/metodologia/", label: "Como funciona", icon: ICON.sobre },
 ];
