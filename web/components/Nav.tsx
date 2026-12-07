@@ -11,12 +11,14 @@ const ICON = {
   ensinar: "M3 9l9-5 9 5-9 5-9-5zM7 11.5V16c0 1.5 2.5 3 5 3s5-1.5 5-3v-4.5",
   onde: "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM21 21l-5-5",
   atividades: "M4 4h16v12H4zM8 20h8M12 16v4M8 9l2 2 4-4",
+  mapa: "M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21zM12 7a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5",
   sobre: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 11v6M12 7.5v.5",
 };
 
 const LINKS = [
   { href: "/", label: "Separar", icon: ICON.separar },
   { href: "/onde-jogar/", label: "Onde jogar?", icon: ICON.onde },
+  { href: "/mapa/", label: "Onde entregar", icon: ICON.mapa },
   { href: "/impacto/", label: "Impacto", icon: ICON.impacto },
   { href: "/atividades/", label: "Atividades", icon: ICON.atividades },
   { href: "/ensinar/", label: "Ensinar", icon: ICON.ensinar },
