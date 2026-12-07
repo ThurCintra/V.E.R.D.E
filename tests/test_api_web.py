@@ -111,4 +111,4 @@ def test_openapi_tem_exemplos():
     from src.api import GrupoIn, HistoryIn
 
     assert HistoryIn.model_json_schema()["examples"][0]["items"][0]["category"] == "Plástico"
-    assert GrupoIn.model_json_schema()["examples"] == [{"nome": "7º ano B", "tipo": "turma"}]
+    assert GrupoIn.model_json_schema()["examples"] [0]["regiao"] == "Centro"

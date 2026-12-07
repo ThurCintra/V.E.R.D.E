@@ -30,7 +30,14 @@ export type Summary = {
   can_undo: boolean;
   per_category: Record<string, number>;
 };
-export type Grupo = { codigo: string; nome: string; tipo: string; criado_em?: string };
+export type Grupo = { codigo: string; nome: string; tipo: string; criado_em?: string; regiao?: string | null };
+export type PainelPublico = {
+  minimo: number;
+  regioes: { regiao: string; itens: number | null; por_categoria: Record<string, number>; grupos: Record<string, number> }[];
+  por_mes: Record<string, number | null>;
+  mais_erros: [string, number][];
+  total_itens: number | null;
+};
 export type RelatorioGrupo = {
   grupo: Grupo;
   itens: number;
@@ -80,10 +87,12 @@ export const api = {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ items, grupo: grupo || null }),
     }),
-  criarGrupo: (nome: string, tipo: string) =>
+  criarGrupo: (nome: string, tipo: string, regiao?: string) =>
     call<Grupo & { chave: string }>("/grupos", {
-      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ nome, tipo }),
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ nome, tipo, regiao: regiao || null }),
     }),
+  regioes: () => call<string[]>("/regioes"),
+  painel: () => call<PainelPublico>("/painel"),
   entrarGrupo: (codigo: string, apelido: string) =>
     call<Grupo>(`/grupos/${encodeURIComponent(codigo)}/entrar`, {
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ apelido }),

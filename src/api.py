@@ -28,6 +28,7 @@ from pydantic import BaseModel
 from src import community, paths
 from src.database import Database
 from src.grupos import Grupos, normalizar_codigo
+from src.painel import Painel, ler_regioes
 from src.detector import DEEP_SCAN_RANGE, Detector, best_waste, load_image
 from src.impact import compute_impact
 from src.recycling import BINS, label_pt
@@ -60,8 +61,9 @@ class HistoryIn(BaseModel):
 class GrupoIn(BaseModel):
     nome: str
     tipo: str = "turma"
+    regiao: str | None = None  # da lista fechada de GET /regioes
 
-    model_config = {"json_schema_extra": {"examples": [{"nome": "7º ano B", "tipo": "turma"}]}}
+    model_config = {"json_schema_extra": {"examples": [{"nome": "7º ano B", "tipo": "turma", "regiao": "Centro"}]}}
 
 
 class EntrarIn(BaseModel):
@@ -276,9 +278,31 @@ def create_app(
     def criar_grupo(request: Request, body: GrupoIn):
         """Cria uma turma, andar ou setor. A chave só aparece aqui: quem cria precisa guardá-la."""
         try:
-            return request.app.state.grupos.criar(body.nome, body.tipo)
+            return request.app.state.grupos.criar(body.nome, body.tipo, body.regiao, ler_regioes())
         except ValueError as err:
             raise HTTPException(400, str(err)) from err
+
+    # ------------------------------------------------------------ painel público e dados abertos (6.1, 6.2)
+    @api.get("/regioes")
+    def regioes():
+        """A lista fechada de bairros/regiões deste servidor (vazia = painel por região desligado)."""
+        return ler_regioes()
+
+    @api.get("/painel")
+    def painel(request: Request):
+        """Números agregados por região, mês e lixeira; células com poucos itens aparecem como null."""
+        return Painel(request.app.state.db).resumo()
+
+    @api.get("/dados-abertos.csv")
+    def dados_abertos(request: Request):
+        """Dados abertos (CC BY 4.0): região × mês × categoria. Dicionário em /dados-abertos/dicionario.csv."""
+        return Response("\ufeff" + Painel(request.app.state.db).csv_aberto(), media_type="text/csv; charset=utf-8",
+                        headers={"Content-Disposition": 'attachment; filename="verde-dados-abertos.csv"'})
+
+    @api.get("/dados-abertos/dicionario.csv")
+    def dicionario():
+        return Response("\ufeff" + Painel.dicionario_csv(), media_type="text/csv; charset=utf-8",
+                        headers={"Content-Disposition": 'attachment; filename="verde-dicionario.csv"'})
 
     @api.get("/grupos/{codigo}")
     def ver_grupo(request: Request, codigo: str):

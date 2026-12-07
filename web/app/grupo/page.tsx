@@ -19,10 +19,16 @@ export default function PaginaGrupo() {
   const [apelido, setApelido] = useState("");
   const [nome, setNome] = useState("");
   const [tipo, setTipo] = useState("turma");
+  const [regiao, setRegiao] = useState("");
+  const [regioes, setRegioes] = useState<string[]>([]);
   const [criado, setCriado] = useState<MeuGrupo | null>(null);
   const [erro, setErro] = useState<string | null>(null);
 
-  useEffect(() => { setAtual(grupoAtual()); setMeus(meusGrupos()); }, []);
+  useEffect(() => {
+    setAtual(grupoAtual());
+    setMeus(meusGrupos());
+    api.regioes().then(setRegioes).catch(() => undefined);
+  }, []);
 
   async function onEntrar(e: React.FormEvent) {
     e.preventDefault();
@@ -38,7 +44,7 @@ export default function PaginaGrupo() {
     e.preventDefault();
     setErro(null);
     try {
-      const g = await api.criarGrupo(nome, tipo);
+      const g = await api.criarGrupo(nome, tipo, regiao);
       guardarMeu(g);
       setMeus(meusGrupos());
       setCriado(g);
@@ -92,10 +98,17 @@ export default function PaginaGrupo() {
           <label>Tipo<select value={tipo} onChange={(e) => setTipo(e.target.value)}>
             {TIPOS.map((t) => <option key={t.id} value={t.id}>{t.nome}</option>)}
           </select></label>
+          {regioes.length > 0 && (
+            <label>Bairro/região<select value={regiao} onChange={(e) => setRegiao(e.target.value)}>
+              <option value="">Não informar</option>
+              {regioes.map((r) => <option key={r} value={r}>{r}</option>)}
+            </select></label>
+          )}
           <button className="btn btn-primary" type="submit">Criar</button>
         </form>
         <p className="muted small">
-          Na escola: os alunos não enviam fotos; quem fotografa é o professor. A doação de correções fica desligada no
+          O bairro (opcional, de uma lista fechada) só entra no <a href="/painel/">painel público</a>, somado com os
+          outros grupos e sem endereço. Na escola: os alunos não enviam fotos; quem fotografa é o professor. A doação de correções fica desligada no
           modo grupo.
         </p>
 

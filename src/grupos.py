@@ -33,7 +33,8 @@ CREATE TABLE IF NOT EXISTS grupos (
     nome       TEXT NOT NULL,
     tipo       TEXT NOT NULL,
     chave_hash TEXT NOT NULL,
-    criado_em  TEXT NOT NULL
+    criado_em  TEXT NOT NULL,
+    regiao     TEXT  -- bairro/região da lista fechada do painel (src/painel.py); nunca endereço
 );
 CREATE TABLE IF NOT EXISTS grupo_atividades (
     id        INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -86,14 +87,19 @@ class Grupos:
         self._conn, self._lock = db._conn, db._lock
         self._conn.execute("PRAGMA foreign_keys=ON")
         self._conn.executescript(SCHEMA)
+        if "regiao" not in {row[1] for row in self._conn.execute("PRAGMA table_info(grupos)")}:
+            self._conn.execute("ALTER TABLE grupos ADD COLUMN regiao TEXT")
 
     # ---------------------------------------------------------------- criar, achar, apagar
-    def criar(self, nome: str, tipo: str = "turma") -> dict:
+    def criar(self, nome: str, tipo: str = "turma", regiao: str | None = None, regioes: list[str] | None = None) -> dict:
         nome = (nome or "").strip()[:80]
         if not nome:
             raise ValueError("Dê um nome ao grupo (ex.: 7º ano B)")
         if tipo not in TIPOS:
             raise ValueError(f"Tipo desconhecido: {tipo}")
+        regiao = (regiao or "").strip() or None
+        if regiao and regiao not in (regioes or []):
+            raise ValueError("Escolha o bairro/região da lista")
         chave = secrets.token_urlsafe(18)
         with self._lock, self._conn:
             for _ in range(20):
@@ -101,16 +107,16 @@ class Grupos:
                 if not self._conn.execute("SELECT 1 FROM grupos WHERE codigo = ?", (codigo,)).fetchone():
                     break
             self._conn.execute(
-                "INSERT INTO grupos (codigo, nome, tipo, chave_hash, criado_em) VALUES (?, ?, ?, ?, ?)",
-                (codigo, nome, tipo, _hash(chave), _agora()),
+                "INSERT INTO grupos (codigo, nome, tipo, chave_hash, criado_em, regiao) VALUES (?, ?, ?, ?, ?, ?)",
+                (codigo, nome, tipo, _hash(chave), _agora(), regiao),
             )
-        return {"codigo": codigo, "nome": nome, "tipo": tipo, "chave": chave}
+        return {"codigo": codigo, "nome": nome, "tipo": tipo, "regiao": regiao, "chave": chave}
 
     def achar(self, codigo: str) -> dict | None:
         row = self._conn.execute(
-            "SELECT codigo, nome, tipo, criado_em FROM grupos WHERE codigo = ?", (normalizar_codigo(codigo),)
+            "SELECT codigo, nome, tipo, criado_em, regiao FROM grupos WHERE codigo = ?", (normalizar_codigo(codigo),)
         ).fetchone()
-        return dict(zip(("codigo", "nome", "tipo", "criado_em"), row)) if row else None
+        return dict(zip(("codigo", "nome", "tipo", "criado_em", "regiao"), row)) if row else None
 
     def confere_chave(self, codigo: str, chave: str | None) -> bool:
         row = self._conn.execute("SELECT chave_hash FROM grupos WHERE codigo = ?", (normalizar_codigo(codigo),)).fetchone()

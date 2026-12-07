@@ -448,6 +448,8 @@ bem iluminado e ocupando boa parte da foto continua sendo o que mais acerta.
 | `WASTE_PUBLIC`         | auto   | 1 = modo site público (no servidor da API do site)                      |
 | `WASTE_LIMITE_POR_MINUTO` | 30 | fotos por minuto por IP em `POST /detect`; 0 = sem limite              |
 | `WASTE_API_KEYS`       | —      | chaves (separadas por vírgula) que passam do limite, no cabeçalho `X-API-Key` |
+| `WASTE_REGIOES`       | storage/regioes.txt | lista fechada de bairros do painel público (veja `regioes.exemplo.txt`) |
+| `WASTE_MINIMO_CELULA`  | 10     | mínimo de itens para um número aparecer no painel e nos dados abertos   |
 
 ## Corrigindo os erros e re-treinando
 
@@ -613,6 +615,8 @@ O visual (cores e temas claro e escuro) está em `web/app/globals.css`; cada pá
 
 Documentação interativa em `http://localhost:8000/docs`. Todas as rotas, a chave opcional, o limite de fotos por
 minuto e exemplos em curl e Python: [docs/API.md](docs/API.md).
+Painel público por bairro e dados abertos (CSV com dicionário): [docs/DADOS-ABERTOS.md](docs/DADOS-ABERTOS.md).
+Rodar num servidor próprio, sem serviços externos: [docs/HOSPEDAGEM.md](docs/HOSPEDAGEM.md).
 
 | Método | Rota          | Descrição                                      |
 | ------ | ------------- | ---------------------------------------------- |

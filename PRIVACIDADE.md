@@ -24,6 +24,22 @@ Nada de foto, nome, e-mail ou localização. Registros feitos sem internet ficam
   na própria tela.
 - **Crianças e adolescentes não devem doar** (art. 14). Em escolas, o modo grupo esconde a doação.
 
+Mesmo sem doar, o servidor soma quantas vezes cada par (o que o sistema disse → o que a pessoa disse) aconteceu,
+sem foto e sem quem corrigiu, para mostrar em "Sobre o modelo" onde o sistema mais erra.
+
+## Grupos e painel público
+
+- Turmas, andares e setores guardam o nome do grupo, um apelido por participante **só como hash** (para contar
+  participação) e resultados somados do grupo. Não há ranking nem resultado individual.
+- O bairro do grupo é opcional e vem de uma lista fechada. No painel público e nos dados abertos só aparecem somas por
+  bairro, mês e lixeira, e números abaixo de 10 itens ficam escondidos.
+- Quem criou o grupo apaga tudo dele na página do relatório.
+
+## Limite de uso
+
+Para evitar abuso, o servidor conta quantas fotos cada endereço IP mandou no último minuto. O IP fica só na memória,
+por 1 minuto, e não vai para o banco.
+
 ## Mapa
 
 A busca por endereço e "perto de mim" vai direto do aparelho para os serviços do OpenStreetMap (Nominatim e

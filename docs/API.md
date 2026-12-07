@@ -29,6 +29,10 @@ erra: veja o acerto por lixeira em `/modelo` do site.
 | GET | `/report.csv`, `/report.pdf` | relatório dos registros |
 | POST | `/corrections` | o sistema errou: manda o recorte e a categoria certa |
 | GET | `/corrections/rates` | correções por categoria, só contagens |
+| GET | `/regioes` | a lista fechada de bairros/regiões do servidor |
+| GET | `/painel` | números somados por bairro e mês (células pequenas viram `null`) |
+| GET | `/dados-abertos.csv` | dados abertos, CC BY 4.0 (veja `docs/DADOS-ABERTOS.md`) |
+| GET | `/dados-abertos/dicionario.csv` | dicionário de dados |
 | POST | `/grupos` | cria turma/andar/setor; devolve código e chave |
 | GET | `/grupos/{codigo}` | nome e tipo do grupo |
 | POST | `/grupos/{codigo}/entrar` | entra com um apelido (só conta participação) |
@@ -77,3 +81,9 @@ print(acao["bin"] if acao else "Não reconheci nenhum resíduo")
 
 A resposta de `/detect` traz `detections` (cada objeto, com `category`, `confidence`, `box` e `color`) e `action`, a
 lixeira que vale para a foto (`null` se nada foi reconhecido). O formato completo está em `/docs`.
+
+## Power BI e planilhas
+
+Os CSVs (`/dados-abertos.csv`, `/report.csv`) abrem direto: no Excel ou no Google Planilhas, use "Importar de URL" com
+`http://SEU-SERVIDOR:8000/dados-abertos.csv` (no Planilhas: `=IMPORTDATA("…/dados-abertos.csv")`); no Power BI,
+**Obter dados → Web** com o mesmo endereço. Para JSON, `GET /painel` e `GET /impact` funcionam em **Obter dados → Web**.

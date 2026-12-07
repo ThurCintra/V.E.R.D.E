@@ -30,6 +30,20 @@ export default function Privacidade() {
           fotografa o resíduo é o professor.</li>
       </ul>
 
+      <p>Mesmo sem doar, o servidor soma quantas vezes cada correção aconteceu (o que o sistema disse → o que você
+        escolheu), sem foto e sem saber quem corrigiu. Isso aparece em <a href="/modelo/">Sobre o modelo</a>.</p>
+
+      <h2 className="subtitulo">Turmas, grupos e painel público</h2>
+      <ul>
+        <li>O grupo guarda o nome dele, o apelido de quem participa <b>só como código embaralhado</b> (para contar
+          quantos participam) e resultados somados. Não há ranking nem nota individual.</li>
+        <li>O bairro do grupo é opcional e vem de uma lista. No <a href="/painel/">painel público</a> só aparecem somas por
+          bairro, mês e lixeira, e números com menos de 10 itens ficam escondidos.</li>
+        <li>Quem criou o grupo pode apagar tudo dele na página do relatório.</li>
+        <li>Para evitar abuso, o servidor conta as fotos de cada endereço IP no último minuto. O IP fica só na memória,
+          por 1 minuto.</li>
+      </ul>
+
       <h2 className="subtitulo">Dúvidas</h2>
       <p>Abra uma Issue no repositório do projeto no GitHub.</p>
     </article>

@@ -21,6 +21,8 @@ USER_MATERIAL_MODEL = STORAGE_DIR / "material_cls.pt"  # classificador re-treina
 CORRECTIONS_DIR = Path(os.environ.get("WASTE_CORRECTIONS_DIR", STORAGE_DIR / "corrections"))  # do usuário
 REVIEW_DIR = Path(os.environ.get("WASTE_REVIEW_DIR", STORAGE_DIR / "review"))  # casos duvidosos
 DB_PATH = Path(os.environ.get("WASTE_DB_PATH", STORAGE_DIR / "detections.db"))
+# Lista fechada de bairros/regiões do painel público (uma por linha); nunca endereço. Exemplo: regioes.exemplo.txt
+REGIOES_PATH = Path(os.environ.get("WASTE_REGIOES", STORAGE_DIR / "regioes.txt"))
 PUBLIC = os.environ.get("WASTE_PUBLIC", "1" if Path("/mount/src").is_dir() else "0") == "1"
 DESKTOP_APP_URL = "https://github.com/ThurCintra/V.E.R.D.E/releases/latest"  # instalador para Windows
 

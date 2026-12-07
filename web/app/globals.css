@@ -363,3 +363,4 @@ html[data-grupo="1"] .sort-head h2 { font-size: 2.4rem; }
 .dias { border: 0; padding: 0; margin: 8px 0; display: flex; flex-wrap: wrap; gap: 6px 14px; }
 .dias legend { margin-bottom: 6px; font-weight: 600; }
 .dias label { display: inline-flex; gap: 6px; align-items: center; }
+.tabela-rolavel { overflow-x: auto; }

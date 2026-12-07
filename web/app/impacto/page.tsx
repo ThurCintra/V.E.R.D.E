@@ -107,7 +107,7 @@ export default function Impacto() {
             <a className="btn btn-primary" href={api.url(`/report.pdf${days ? `?days=${days}` : ""}`)}>Baixar relatório (PDF)</a>
             <a className="btn" href={api.url(`/report.csv${days ? `?days=${days}` : ""}`)}>Planilha (CSV)</a>
           </p>
-          <p className="muted small">Pesos e fatores são estimativas médias (EPA WARM e CEMPRE). <a href="/metodologia/">Metodologia</a></p>
+          <p className="muted small">Pesos e fatores são estimativas médias (EPA WARM e CEMPRE). <a href="/metodologia/">Metodologia</a> · <a href="/painel/">Painel público e dados abertos</a></p>
         </>
       ))}
     </>

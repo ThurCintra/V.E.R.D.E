@@ -1,0 +1,7 @@
+# Lista fechada de bairros/regiões do painel público: uma por linha. Nunca ponha endereço.
+# Copie para storage/regioes.txt (ou aponte WASTE_REGIOES para o arquivo) e troque pelos bairros da sua cidade.
+Centro
+Zona Norte
+Zona Sul
+Zona Leste
+Zona Oeste
