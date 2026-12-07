@@ -1,8 +1,9 @@
-# Pesquisa com quem vai usar: versão 2 (RASCUNHO para revisão)
+# Pesquisa com quem vai usar: versão 2
 
-> **Rascunho.** Escrito a partir das correções da fase 8 do plano de implementação. Precisa ser revisado por quem
-> mantém o projeto antes de ir a campo. A versão 1 foi respondida por agentes de IA (simulação), não por pessoas:
-> esta é a primeira que vai para pessoas reais.
+> Escrita a partir das correções da fase 8 do plano de implementação e revisada por quem mantém o projeto em
+> 7/12/2026. A versão 1 foi respondida por agentes de IA (simulação), não por pessoas: esta é a primeira que vai
+> para pessoas reais. Ela é respondida **no próprio site**, na página `/pesquisa`, e as respostas ficam só no
+> servidor do V.E.R.D.E. (SQLite), nunca num serviço de terceiros.
 
 **Tempo estimado:** 8 a 12 minutos. Cada bloco pode ser pulado inteiro ("este bloco não é para mim").
 **Piloto:** 20 a 30 respostas por bloco (escola, cooperativa, prefeitura), antes de qualquer conclusão.
@@ -20,11 +21,13 @@ Texto na tela, antes da 1ª pergunta:
 - Não usar: quero só ver as perguntas
 
 **C2. Qual a sua idade?** Menos de 12 · 12 a 17 · 18 ou mais
-- Menos de 18: aparece "Peça para um responsável ler isto com você". As perguntas de texto livre sobre cidade e
-  escola **não aparecem**.
+- Menos de 12: a pesquisa não continua ("Obrigado! Esta pesquisa é para quem tem 12 anos ou mais").
+- 12 a 17: aparece "Peça para um responsável ler isto com você". As perguntas de texto livre e o município **não
+  aparecem**.
 
-Como apagar: cada envio gera um código de 6 letras. Quem mandar o código para o contato do projeto tem as respostas
-apagadas. Prazo de guarda: 12 meses depois do fim do piloto (**a decidir**).
+Como apagar: cada envio gera um código de 6 letras. Com ele, a própria pessoa apaga as respostas na página
+`/pesquisa` (opção "Apagar minhas respostas"), sem falar com ninguém. Prazo de guarda: **12 meses** a partir do envio;
+quem escolheu "só nesta análise" tem as respostas apagadas em **90 dias**. O servidor apaga sozinho.
 
 ## Bloco A: quem é você (todos)
 

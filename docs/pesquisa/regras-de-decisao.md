@@ -1,10 +1,8 @@
-# Regras de decisão do piloto (RASCUNHO, escrever ANTES de olhar os números)
+# Regras de decisão do piloto
 
-> **Rascunho para quem mantém o projeto decidir.** O plano pede que a regra seja escrita **antes** de ver as
-> respostas, para os números não serem lidos do jeito que convém. Os limites abaixo são **propostas**: troque o
-> que quiser, mas feche este arquivo (commit com data) antes de abrir os resultados.
-
-Data em que as regras foram fechadas: **\_\_\_\_ (preencher)**
+O plano pede que a regra seja escrita **antes** de ver as respostas, para os números não serem lidos do jeito que
+convém. Estas regras foram aprovadas por quem mantém o projeto e **fechadas em 7 de dezembro de 2026**, antes de
+qualquer resposta real. Mudar uma regra depois de abrir os resultados exige dizer isso no resultado publicado.
 
 ## Mínimos
 
