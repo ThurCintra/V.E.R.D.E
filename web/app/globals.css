@@ -329,3 +329,24 @@ html[data-grupo="1"] .sort-head h2 { font-size: 2.4rem; }
 .mapa-lista li p { margin: 4px 0; }
 .mapa-ponto { border: 0; background: none; padding: 2px 0; text-align: left; cursor: pointer; color: inherit; }
 @media (max-width: 900px) { .mapa-area { grid-template-columns: minmax(0, 1fr); } .mapa { height: 340px; } }
+
+/* Turma ou grupo e relatório */
+.form-linha { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; margin: 10px 0; }
+.form-linha label { display: grid; gap: 4px; font-size: 0.88rem; font-weight: 600; }
+.form-linha input, .form-linha select { font: inherit; font-weight: 400; border: 1px solid var(--border); border-radius: 10px;
+  background: var(--surface); padding: 9px 12px; min-width: 12rem; }
+.codigo { font-size: 1.4rem; letter-spacing: 0.04em; }
+.rel-grade { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 32px; }
+.rel-meses { display: flex; gap: 10px; align-items: flex-end; height: 160px; }
+.rel-mes { flex: 1; max-width: 60px; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; }
+.rel-barra { width: 100%; display: flex; flex-direction: column-reverse; border-radius: 6px; overflow: hidden; min-height: 2px; }
+.rel-barra span { display: block; min-height: 2px; }
+.rel-mes small { text-align: center; line-height: 1.2; color: var(--muted); }
+@media (max-width: 760px) { .rel-grade { grid-template-columns: minmax(0, 1fr); } }
+@media print {
+  .relatorio { font-size: 11pt; }
+  .relatorio .titulo { font-size: 20pt; }
+  .relatorio .subtitulo { font-size: 13pt; margin: 12px 0 6px; }
+  .rel-barra { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .relatorio .selo { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}

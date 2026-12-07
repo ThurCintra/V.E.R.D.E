@@ -13,6 +13,11 @@ export const TESTE_IDS = [
   "pilha", "papel-toalha", "pote-vidro", "lampada", "resto-comida",
 ];
 
+/** Treinamento de equipe: todos os itens que confundem e não variam por cidade, sempre na mesma ordem. */
+export function itensTreinamento(): ItemDescarte[] {
+  return ITENS_JOGO.filter((it) => it.pegadinha);
+}
+
 export function itensDoTeste(): ItemDescarte[] {
   return TESTE_IDS.map((id) => DESCARTE.find((it) => it.id === id)).filter((it): it is ItemDescarte => !!it);
 }

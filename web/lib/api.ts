@@ -30,6 +30,19 @@ export type Summary = {
   can_undo: boolean;
   per_category: Record<string, number>;
 };
+export type Grupo = { codigo: string; nome: string; tipo: string; criado_em?: string };
+export type RelatorioGrupo = {
+  grupo: Grupo;
+  itens: number;
+  por_categoria: Record<string, number>;
+  por_mes: Record<string, Record<string, number>>;
+  mais_confundidos: [string, number][];
+  atividades: Record<string, { vezes: number; acertos: number; total: number }>;
+  pre_pos: { pre: number | null; pos: number | null };
+  participantes: number;
+  impacto: Impact;
+};
+
 export type Retrain = {
   running: boolean;
   epoch: number;
@@ -57,12 +70,33 @@ export const api = {
     body.append("file", file, "foto.jpg");
     return call<DetectResult>("/detect?save=false&deep_scan=true", { method: "POST", body });
   },
-  register: (items: Pick<Detection, "label" | "category" | "confidence" | "weight_g">[]) =>
+  register: (items: Pick<Detection, "label" | "category" | "confidence" | "weight_g">[], grupo?: string | null) =>
     call<{ saved: number }>("/history", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ items }),
+      body: JSON.stringify({ items, grupo: grupo || null }),
     }),
+  criarGrupo: (nome: string, tipo: string) =>
+    call<Grupo & { chave: string }>("/grupos", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ nome, tipo }),
+    }),
+  entrarGrupo: (codigo: string, apelido: string) =>
+    call<Grupo>(`/grupos/${encodeURIComponent(codigo)}/entrar`, {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ apelido }),
+    }),
+  atividadeGrupo: (codigo: string, tipo: string, acertos: number, total: number, erros: string[]) =>
+    call<{ ok: boolean }>(`/grupos/${encodeURIComponent(codigo)}/atividades`, {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ tipo, acertos, total, erros }),
+    }),
+  relatorioGrupo: (codigo: string, chave: string) =>
+    call<RelatorioGrupo>(`/grupos/${encodeURIComponent(codigo)}/relatorio`, { headers: { "X-Chave-Grupo": chave } }),
+  async arquivoGrupo(codigo: string, chave: string, kind: "csv" | "pdf") {
+    const r = await fetch(BASE + `/grupos/${encodeURIComponent(codigo)}/relatorio.${kind}`, { headers: { "X-Chave-Grupo": chave } });
+    if (!r.ok) throw new Error("Não consegui gerar o arquivo. Confira a chave do grupo.");
+    return r.blob();
+  },
+  apagarGrupo: (codigo: string, chave: string) =>
+    call<{ apagado: string }>(`/grupos/${encodeURIComponent(codigo)}`, { method: "DELETE", headers: { "X-Chave-Grupo": chave } }),
   history: (days?: number) => call<Record_[]>(`/history${days ? `?days=${days}` : ""}`),
   impact: (days?: number) => call<Impact>(`/impact${days ? `?days=${days}` : ""}`),
   correct(crop: Blob, d: Detection, correct: string, donate: boolean, session: string) {

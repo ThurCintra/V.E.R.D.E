@@ -4,6 +4,7 @@ import { useState } from "react";
 import { LIXEIRAS, falaLixeira } from "@/lib/categorias";
 import { lixeiraDe, type ItemDescarte } from "@/lib/descarte";
 import { Icone, fundo } from "@/components/Lixeira";
+import { enviarAtividade } from "@/lib/grupo";
 
 /** "Arraste o lixo para a lixeira": vários itens de uma vez. Também funciona sem arrastar (toque no item e depois
  * na lixeira), para teclado, leitor de tela e projetor com um só mouse. */
@@ -64,7 +65,10 @@ export default function Arraste({ itens, onNova }: { itens: ItemDescarte[]; onNo
         })}
       </div>
       <div style={{ display: "flex", gap: 12, flexWrap: "wrap", alignItems: "center", marginTop: 18 }}>
-        <button className="btn btn-primary" disabled={soltos.length > 0} onClick={() => setConferido(true)}>Conferir</button>
+        <button className="btn btn-primary" disabled={soltos.length > 0} onClick={() => {
+          setConferido(true);
+          enviarAtividade("arraste", acertos, itens.length, itens.filter((it) => onde[it.id] !== lixeiraDe(it).name).map((it) => it.id));
+        }}>Conferir</button>
         <button className="btn" onClick={() => { setOnde({}); setConferido(false); onNova(); }}>Outra rodada</button>
         {conferido && <span role="status" style={{ fontWeight: 700 }}>{acertos} de {itens.length} no lugar certo.</span>}
       </div>

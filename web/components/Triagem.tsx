@@ -9,6 +9,7 @@ import { Icone, fundo } from "@/components/Lixeira";
 import Doacao from "@/components/Doacao";
 import { falar, podeFalar } from "@/lib/voz";
 import { registrar } from "@/lib/fila";
+import { grupoAtual, type GrupoAtual } from "@/lib/grupo";
 
 type Props = { photoUrl: string; result: DetectResult; config: Config | null; onNew: () => void; segundos?: number; grupo?: boolean };
 
@@ -38,6 +39,8 @@ export default function Triagem({ photoUrl, result, config, onNew, segundos, gru
   const [donate, setDonate] = useState(false);
   const [saved, setSaved] = useState<false | "enviado" | "na fila">(false);
   const [error, setError] = useState<string | null>(null);
+  const [grupoReg, setGrupoReg] = useState<GrupoAtual | null>(null);
+  useEffect(() => setGrupoReg(grupoAtual()), []);
 
   useEffect(() => {
     let alive = true;
@@ -67,7 +70,8 @@ export default function Triagem({ photoUrl, result, config, onNew, segundos, gru
 
   async function register() {
     try {
-      setSaved(await registrar(kept.map(({ label, category, confidence, weight_g }) => ({ label, category, confidence, weight_g }))));
+      setSaved(await registrar(kept.map(({ label, category, confidence, weight_g }) => ({ label, category, confidence, weight_g })),
+        grupoReg?.codigo ?? null));
     } catch (e) {
       setError((e as Error).message);
     }
@@ -183,7 +187,8 @@ export default function Triagem({ photoUrl, result, config, onNew, segundos, gru
       {kept.length > 0 && (
         <div className="footer-bar">
           {config?.donations && !grupo ? <Doacao checked={donate} onChange={setDonate} />
-            : <span className="muted small">Ao registrar, os itens entram no seu impacto.</span>}
+            : <span className="muted small">{grupoReg ? <>Ao registrar, os itens contam para <b>{grupoReg.nome}</b>.</>
+              : "Ao registrar, os itens entram no seu impacto."}</span>}
           {saved ? <span style={{ fontWeight: 650 }} role="status">
             {saved === "enviado" ? "Registrado no seu impacto" : "Sem internet: guardado, envio quando a conexão voltar"}</span>
             : <button className="btn btn-primary" onClick={register}>Registrar {kept.length} {kept.length === 1 ? "item" : "itens"}</button>}

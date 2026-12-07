@@ -4,12 +4,14 @@ import { useEffect, useRef, useState } from "react";
 import Quiz from "@/components/Quiz";
 import Arraste from "@/components/Arraste";
 import { DESCARTE } from "@/lib/descarte";
-import { apagarTeste, gravarTeste, itensDoTeste, lerTeste, sortear, type Resultado } from "@/lib/atividades";
+import { apagarTeste, gravarTeste, itensDoTeste, itensTreinamento, lerTeste, sortear, type Resultado } from "@/lib/atividades";
+import { enviarAtividade } from "@/lib/grupo";
 
 const ABAS = [
   { id: "quiz", nome: "Quiz" },
   { id: "arraste", nome: "Arraste para a lixeira" },
   { id: "teste", nome: "Pré e pós-teste" },
+  { id: "treinamento", nome: "Treinamento da equipe" },
   { id: "imprimir", nome: "Para imprimir" },
 ] as const;
 type Aba = (typeof ABAS)[number]["id"];
@@ -27,6 +29,7 @@ function Teste() {
       <Quiz itens={itens} semGabarito onFim={(acertos, erros) => {
         const r: Resultado = { quando: new Date().toISOString(), acertos, total: itens.length, erros };
         gravarTeste(fazendo, r);
+        enviarAtividade(fazendo === "antes" ? "pre" : "pos", acertos, itens.length, erros);
         setRegistro(lerTeste());
         setFazendo(null);
       }} />
@@ -61,6 +64,28 @@ function Teste() {
         </>
       )}
     </div>
+  );
+}
+
+/** Treinamento de funcionário (zelador, equipe de limpeza): sempre a mesma sequência, com nota e o que errou. */
+function Treinamento() {
+  const itens = itensTreinamento();
+  const [fim, setFim] = useState<{ acertos: number; erros: string[] } | null>(null);
+  if (fim) {
+    return (
+      <div className="texto" role="status">
+        <p className="quiz-item">{fim.acertos} de {itens.length}</p>
+        {fim.erros.length ? <><p><b>Para revisar com a equipe:</b></p><ul>{fim.erros.map((id) => <li key={id}>{nomeDe(id)}</li>)}</ul></>
+          : <p>Acertou todos. A equipe está pronta.</p>}
+        <button className="btn btn-primary" onClick={() => setFim(null)}>Fazer de novo</button>
+      </div>
+    );
+  }
+  return (
+    <>
+      <p className="muted">Sequência fixa com os {itens.length} itens que mais confundem na triagem. Mostra o porquê de cada resposta.</p>
+      <Quiz itens={itens} onFim={(acertos, erros) => { setFim({ acertos, erros }); enviarAtividade("treinamento", acertos, itens.length, erros); }} />
+    </>
   );
 }
 
@@ -128,7 +153,8 @@ export default function Atividades() {
               {fim.erros.length > 0 && <p>Para revisar: {fim.erros.map(nomeDe).join(", ")}.</p>}
               <button className="btn btn-primary btn-big" onClick={novaRodada}>Outra rodada</button>
             </div>
-          ) : <Quiz key={rodada} itens={itens} onFim={(acertos, erros) => setFim({ acertos, erros })} />)}
+          ) : <Quiz key={rodada} itens={itens} onFim={(acertos, erros) => { setFim({ acertos, erros }); enviarAtividade("quiz", acertos, itens.length, erros); }} />)}
+          {aba === "treinamento" && <Treinamento key={rodada} />}
           {aba === "arraste" && itens.length > 0 && <Arraste key={rodada} itens={itens.slice(0, 6)} onNova={novaRodada} />}
           {aba === "teste" && <Teste />}
         </div>

@@ -20,13 +20,14 @@ from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from fastapi import APIRouter, FastAPI, File, Form, HTTPException, Query, Request, Response, UploadFile
+from fastapi import APIRouter, FastAPI, File, Form, Header, HTTPException, Query, Request, Response, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
 from src import community, paths
 from src.database import Database
+from src.grupos import Grupos, normalizar_codigo
 from src.detector import DEEP_SCAN_RANGE, Detector, best_waste, load_image
 from src.impact import compute_impact
 from src.recycling import BINS, label_pt
@@ -48,6 +49,23 @@ class HistoryItem(BaseModel):
 class HistoryIn(BaseModel):
     items: list[HistoryItem]
     source: str = "web"
+    grupo: str | None = None  # código da turma/andar/setor (src/grupos.py)
+
+
+class GrupoIn(BaseModel):
+    nome: str
+    tipo: str = "turma"
+
+
+class EntrarIn(BaseModel):
+    apelido: str
+
+
+class AtividadeIn(BaseModel):
+    tipo: str
+    acertos: int
+    total: int
+    erros: list[str] = []
 
 
 def _period(days: int | None) -> datetime | None:
@@ -69,6 +87,7 @@ def create_app(
             os.environ["WASTE_MATERIAL_MODEL"] = str(approved)  # o modelo que você aprovou (Hugging Face)
         app.state.detector = detector or Detector.from_env()
         app.state.db = db or Database()
+        app.state.grupos = Grupos(app.state.db)
         app.state.review = ReviewCollector.from_env() if review is _UNSET else review
         app.state.uploader = community.Uploader()
         app.state.retrain = {"running": False, "epoch": 0, "total": 0, "result": None, "error": None}
@@ -174,9 +193,86 @@ def create_app(
         """Registra no histórico os itens que a pessoa confirmou (botão "Registrar no meu impacto")."""
         db_ = request.app.state.db
         valid = [it for it in body.items if it.category in BINS]
+        grupo = None
+        if body.grupo:
+            achado = request.app.state.grupos.achar(body.grupo)
+            if achado is None:
+                raise HTTPException(404, "Grupo não encontrado: confira o código")
+            grupo = achado["codigo"]
+            if not request.app.state.grupos.pode_registrar(grupo, len(valid)):
+                raise HTTPException(429, "Este grupo já registrou muitos itens hoje")
         for it in valid:
-            db_.add(it.label, it.category, it.confidence, it.weight_g, body.source)
+            db_.add(it.label, it.category, it.confidence, it.weight_g, body.source, grupo=grupo)
         return {"saved": len(valid)}
+
+    # ------------------------------------------------------------ grupos (turmas, andares, setores)
+    def _grupo(request: Request, codigo: str) -> dict:
+        achado = request.app.state.grupos.achar(codigo)
+        if achado is None:
+            raise HTTPException(404, "Grupo não encontrado: confira o código")
+        return achado
+
+    def _dono(request: Request, codigo: str, chave: str | None) -> dict:
+        achado = _grupo(request, codigo)
+        if not request.app.state.grupos.confere_chave(codigo, chave):
+            raise HTTPException(403, "Chave do grupo errada")
+        return achado
+
+    @api.post("/grupos")
+    def criar_grupo(request: Request, body: GrupoIn):
+        """Cria uma turma, andar ou setor. A chave só aparece aqui: quem cria precisa guardá-la."""
+        try:
+            return request.app.state.grupos.criar(body.nome, body.tipo)
+        except ValueError as err:
+            raise HTTPException(400, str(err)) from err
+
+    @api.get("/grupos/{codigo}")
+    def ver_grupo(request: Request, codigo: str):
+        return _grupo(request, codigo)
+
+    @api.post("/grupos/{codigo}/entrar")
+    def entrar_grupo(request: Request, codigo: str, body: EntrarIn):
+        """Entra com um apelido (só conta participação; o texto não fica guardado)."""
+        achado = request.app.state.grupos.entrar(codigo, body.apelido)
+        if achado is None:
+            raise HTTPException(404, "Grupo não encontrado: confira o código")
+        return achado
+
+    @api.post("/grupos/{codigo}/atividades")
+    def atividade_grupo(request: Request, codigo: str, body: AtividadeIn):
+        _grupo(request, codigo)
+        try:
+            request.app.state.grupos.registrar_atividade(codigo, body.tipo, body.acertos, body.total, body.erros)
+        except ValueError as err:
+            raise HTTPException(400, str(err)) from err
+        return {"ok": True}
+
+    @api.get("/grupos/{codigo}/relatorio")
+    def relatorio_grupo(request: Request, codigo: str, x_chave_grupo: str | None = Header(None)):
+        _dono(request, codigo, x_chave_grupo)
+        return request.app.state.grupos.relatorio(codigo)
+
+    @api.get("/grupos/{codigo}/relatorio.{kind}")
+    def relatorio_grupo_arquivo(request: Request, codigo: str, kind: str, x_chave_grupo: str | None = Header(None)):
+        from src.report import to_csv, to_pdf
+
+        achado = _dono(request, codigo, x_chave_grupo)
+        records = request.app.state.db.records(grupo=achado["codigo"])
+        nome = f"relatorio-{achado['codigo'].lower()}"
+        if kind == "csv":
+            return Response(to_csv(records), media_type="text/csv",
+                            headers={"Content-Disposition": f'attachment; filename="{nome}.csv"'})
+        if kind == "pdf":
+            return Response(to_pdf(records, f"{achado['nome']} ({achado['codigo']})"), media_type="application/pdf",
+                            headers={"Content-Disposition": f'attachment; filename="{nome}.pdf"'})
+        raise HTTPException(404, "Use relatorio.csv ou relatorio.pdf")
+
+    @api.delete("/grupos/{codigo}")
+    def apagar_grupo(request: Request, codigo: str, x_chave_grupo: str | None = Header(None)):
+        """Apaga o grupo e tudo o que foi registrado nele."""
+        _dono(request, codigo, x_chave_grupo)
+        request.app.state.grupos.apagar(codigo)
+        return {"apagado": normalizar_codigo(codigo)}
 
     @api.get("/history")
     def history(request: Request, days: int | None = Query(None, ge=1, description="Últimos N dias; vazio = tudo")):
