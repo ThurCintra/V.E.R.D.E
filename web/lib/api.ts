@@ -120,6 +120,16 @@ export const api = {
       body: JSON.stringify({ lixeira, itens, errados }),
     }),
   candidatos: () => call<Candidato[]>("/model/candidates"),
+  enviarPesquisa: (uso: string, idade: string, respostas: Record<string, Record<string, string | string[]>>, textos: Record<string, string>) =>
+    call<{ codigo: string }>("/pesquisa", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ uso, idade, respostas, textos }),
+    }),
+  apagarPesquisa: (codigo: string) =>
+    call<{ apagado: boolean }>("/pesquisa/apagar", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ codigo }),
+    }),
+  resultadoPesquisa: () => call<{ total: number; minimo: number; blocos: Record<string, {
+    respostas: number; suficiente: boolean; perguntas?: Record<string, Record<string, number>> }> }>("/pesquisa/resultado"),
   taxasCorrecao: () => call<TaxasCorrecao>("/corrections/rates"),
   apagarGrupo: (codigo: string, chave: string) =>
     call<{ apagado: string }>(`/grupos/${encodeURIComponent(codigo)}`, { method: "DELETE", headers: { "X-Chave-Grupo": chave } }),

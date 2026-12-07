@@ -40,7 +40,7 @@ Não existe · Não sei
 **A3. Em que aparelho você usaria?** (várias) Celular Android · iPhone · Computador Windows · Computador da escola
 ou do trabalho · Não uso celular/computador
 
-**A4. Município** (lista com busca, não texto livre; só para 18 ou mais) · Prefiro não dizer
+**A4. Município** (opcional, só para 18 ou mais; não aparece no resultado público)
 
 ## Bloco B: o aplicativo na prática (quem testou)
 

@@ -35,6 +35,14 @@ sem foto e sem quem corrigiu, para mostrar em "Sobre o modelo" onde o sistema ma
   bairro, mês e lixeira, e números abaixo de 10 itens ficam escondidos.
 - Quem criou o grupo apaga tudo dele na página do relatório.
 
+## Pesquisa com quem vai usar (opcional)
+
+- Sem nome, e-mail ou endereço. Só a partir de 12 anos; de 12 a 17, sem texto livre nem município.
+- As respostas ficam só no servidor do V.E.R.D.E. e são apagadas sozinhas em 12 meses (ou 90 dias, se a pessoa
+  escolher "só nesta análise"). Quem escolhe "não usar" não tem nada gravado.
+- No fim, a pessoa recebe um código de 6 letras e com ele apaga as próprias respostas na página `/pesquisa`.
+- Publicam-se só contagens de blocos com 20 respostas ou mais; o texto livre nunca é publicado.
+
 ## Limite de uso
 
 Para evitar abuso, o servidor conta quantas fotos cada endereço IP mandou no último minuto. O IP fica só na memória,

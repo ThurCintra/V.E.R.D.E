@@ -617,6 +617,8 @@ Documentação interativa em `http://localhost:8000/docs`. Todas as rotas, a cha
 minuto e exemplos em curl e Python: [docs/API.md](docs/API.md).
 Painel público por bairro e dados abertos (CSV com dicionário): [docs/DADOS-ABERTOS.md](docs/DADOS-ABERTOS.md).
 Rodar num servidor próprio, sem serviços externos: [docs/HOSPEDAGEM.md](docs/HOSPEDAGEM.md).
+Pesquisa com quem vai usar (página `/pesquisa`): `WASTE_PESQUISA_CHAVE` libera `GET /pesquisa/exportar` (com o texto
+livre) para quem mantém o projeto; o resultado público só mostra blocos com 20 respostas ou mais.
 
 | Método | Rota          | Descrição                                      |
 | ------ | ------------- | ---------------------------------------------- |

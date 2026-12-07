@@ -72,6 +72,17 @@ class EntrarIn(BaseModel):
     model_config = {"json_schema_extra": {"examples": [{"apelido": "tartaruga"}]}}
 
 
+class PesquisaIn(BaseModel):
+    uso: str  # melhorar | so_analise
+    idade: str  # 12-17 | 18+
+    respostas: dict[str, dict]
+    textos: dict[str, str] = {}
+
+
+class ApagarPesquisaIn(BaseModel):
+    codigo: str
+
+
 class AuditoriaIn(BaseModel):
     lixeira: str
     itens: int
@@ -141,6 +152,10 @@ def create_app(
         app.state.retrain = {"running": False, "epoch": 0, "total": 0, "result": None, "error": None}
         app.state.last_ping = None
         app.state.limite = Limite()
+        app.state.limite_pesquisa = Limite(por_minuto=3, chaves="")
+        from src.pesquisa import Pesquisa
+
+        app.state.pesquisa = Pesquisa(app.state.db)
         yield
         if db is None:
             app.state.db.close()
@@ -303,6 +318,37 @@ def create_app(
     def dicionario():
         return Response("\ufeff" + Painel.dicionario_csv(), media_type="text/csv; charset=utf-8",
                         headers={"Content-Disposition": 'attachment; filename="verde-dicionario.csv"'})
+
+    # ------------------------------------------------------------ pesquisa v2 (fase 8)
+    @api.post("/pesquisa")
+    def enviar_pesquisa(request: Request, body: PesquisaIn):
+        """Grava as respostas e devolve o código com que a própria pessoa as apaga depois."""
+        request.app.state.limite_pesquisa.confere(request.client.host if request.client else "?", None)
+        try:
+            codigo = request.app.state.pesquisa.enviar(body.uso, body.idade, body.respostas, body.textos)
+        except ValueError as err:
+            raise HTTPException(400, str(err)) from err
+        return {"codigo": codigo}
+
+    @api.post("/pesquisa/apagar")
+    def apagar_pesquisa(request: Request, body: ApagarPesquisaIn):
+        if not request.app.state.pesquisa.apagar(body.codigo):
+            raise HTTPException(404, "Não achei respostas com esse código")
+        return {"apagado": True}
+
+    @api.get("/pesquisa/resultado")
+    def resultado_pesquisa(request: Request):
+        """Só contagens, e só dos blocos com 20 respostas ou mais. Nunca o texto livre."""
+        return request.app.state.pesquisa.resultado()
+
+    @api.get("/pesquisa/exportar")
+    def exportar_pesquisa(request: Request, x_chave_pesquisa: str | None = Header(None)):
+        """Tudo, com o texto livre, para quem mantém o projeto (chave em WASTE_PESQUISA_CHAVE)."""
+        from src.pesquisa import chave_ok
+
+        if not chave_ok(x_chave_pesquisa):
+            raise HTTPException(403, "Chave da pesquisa errada ou não configurada")
+        return request.app.state.pesquisa.exportar()
 
     @api.get("/grupos/{codigo}")
     def ver_grupo(request: Request, codigo: str):

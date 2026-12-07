@@ -83,6 +83,12 @@ export default function Metodologia() {
         O V.E.R.D.E. ajuda a separar em casa, na escola e no trabalho. Ele <b>não substitui catadores e cooperativas</b>,
         que fazem a triagem de verdade, e não deve ser usado para fiscalizar ou punir ninguém.
       </p>
+
+      <h2 className="subtitulo">Ajude a melhorar</h2>
+      <p>
+        Responda a <a href="/pesquisa/">pesquisa com quem vai usar</a> (uns 10 minutos, sem nome nem e-mail). As
+        decisões que dependem dela foram escritas antes da primeira resposta.
+      </p>
     </article>
   );
 }
