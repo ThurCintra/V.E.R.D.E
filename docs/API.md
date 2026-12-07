@@ -29,6 +29,7 @@ erra: veja o acerto por lixeira em `/modelo` do site.
 | GET | `/report.csv`, `/report.pdf` | relatório dos registros |
 | POST | `/corrections` | o sistema errou: manda o recorte e a categoria certa |
 | GET | `/corrections/rates` | correções por categoria, só contagens |
+| GET | `/model/candidates` | antes e depois de cada candidato a modelo, aprovado ou não |
 | GET | `/regioes` | a lista fechada de bairros/regiões do servidor |
 | GET | `/painel` | números somados por bairro e mês (células pequenas viram `null`) |
 | GET | `/dados-abertos.csv` | dados abertos, CC BY 4.0 (veja `docs/DADOS-ABERTOS.md`) |

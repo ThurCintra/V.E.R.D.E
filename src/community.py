@@ -220,6 +220,34 @@ def upload_candidate(model: Path, report: dict, message: str = "candidato") -> N
                     commit_message=message)
     api.upload_file(path_or_fileobj=json.dumps(report, ensure_ascii=False, indent=2).encode("utf-8"),
                     path_in_repo="candidato/relatorio.json", repo_id=model_repo(), commit_message=message)
+    if "ts" in report and "trashnet" in report:
+        _historico(api, report, "pendente")
+
+
+def _historico(api, report: dict, decisao: str) -> None:
+    """Guarda o antes/depois do candidato em ``historico/`` (7.7): a página do modelo mostra todos, aprovados ou não."""
+    from src.candidatos import do_relatorio_site
+
+    nome = report["ts"].replace(":", "").replace("+0000", "Z")
+    entrada = do_relatorio_site(report, decisao)
+    api.upload_file(path_or_fileobj=json.dumps(entrada, ensure_ascii=False).encode("utf-8"),
+                    path_in_repo=f"historico/{nome}.json", repo_id=model_repo(), commit_message=f"histórico: {decisao}")
+
+
+def historico(limite: int = 30) -> list[dict]:
+    """As últimas entradas de ``historico/`` (da mais nova para a mais antiga); vazio se não configurado."""
+    if not model_repo():
+        return []
+    try:
+        from huggingface_hub import HfApi, hf_hub_download
+
+        nomes = sorted((f for f in HfApi(token=_token()).list_repo_files(model_repo()) if f.startswith("historico/")),
+                       reverse=True)[:limite]
+        return [json.loads(Path(hf_hub_download(model_repo(), n, token=_token())).read_text(encoding="utf-8"))
+                for n in nomes]
+    except Exception as err:
+        print(f"Histórico de candidatos indisponível: {err}")
+        return []
 
 
 def approve() -> str:
@@ -228,6 +256,13 @@ def approve() -> str:
 
     api = HfApi(token=_token())
     candidate = hf_hub_download(model_repo(), f"candidato/{MODEL_FILE}", token=_token(), force_download=True)
+    try:  # o histórico passa de "pendente" para "aprovado"
+        report = json.loads(Path(hf_hub_download(model_repo(), "candidato/relatorio.json", token=_token(),
+                                                 force_download=True)).read_text(encoding="utf-8"))
+        if "ts" in report and "trashnet" in report:
+            _historico(api, report, "aprovado")
+    except Exception as err:
+        print(f"Não deu para atualizar o histórico: {err}")
     previous = approved_model()
     if previous is not None:
         api.upload_file(path_or_fileobj=str(previous), path_in_repo=f"anterior/{MODEL_FILE}", repo_id=model_repo(),

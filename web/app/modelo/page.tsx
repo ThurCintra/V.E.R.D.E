@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import modelo from "@/public/modelo.json";
-import { api, type TaxasCorrecao } from "@/lib/api";
+import { api, type Candidato, type TaxasCorrecao } from "@/lib/api";
 import { CATEGORIAS, br, categoria } from "@/lib/categorias";
 import { Selo } from "@/components/Lixeira";
 
@@ -52,7 +52,11 @@ export default function Modelo() {
   const [ativo, setAtivo] = useState<string | null>(null);
   const [aberta, setAberta] = useState(0);
   const [taxas, setTaxas] = useState<TaxasCorrecao | null>(null);
-  useEffect(() => { api.taxasCorrecao().then(setTaxas).catch(() => undefined); }, []);
+  const [candidatos, setCandidatos] = useState<Candidato[] | null>(null);
+  useEffect(() => {
+    api.taxasCorrecao().then(setTaxas).catch(() => undefined);
+    api.candidatos().then(setCandidatos).catch(() => undefined);
+  }, []);
   useEffect(() => { api.health().then((h) => setAtivo(`${h.model}${h.texture ? ` + ${h.texture}` : ""}`)).catch(() => undefined); }, []);
   const m = modelo.medicoes[aberta];
   const e = erros(m);
@@ -125,6 +129,34 @@ export default function Modelo() {
             );
           })}
         </ul>
+      )}
+
+      <h2 className="subtitulo">Candidatos a modelo novo</h2>
+      <p className="small muted">
+        Cada treino gera um candidato, medido antes de entrar: no teste fixo e em correções separadas que ele não viu.
+        Aparecem todos, inclusive os recusados.
+      </p>
+      {!candidatos ? <p className="muted small">Sem conexão com o servidor.</p> : candidatos.length === 0 ? (
+        <p className="muted small">Nenhum candidato treinado neste servidor ainda.</p>
+      ) : (
+        <div className="tabela-rolavel">
+          <table className="tabela">
+            <thead><tr><th scope="col">Data</th><th scope="col">Onde</th><th scope="col">Teste fixo (antes → depois)</th>
+              <th scope="col">Correções separadas</th><th scope="col">Decisão</th></tr></thead>
+            <tbody>
+              {candidatos.map((c) => (
+                <tr key={c.ts + c.origem}>
+                  <td>{new Date(c.ts).toLocaleDateString("pt-BR")}</td>
+                  <td>{c.origem === "site" ? "treino semanal do site" : "aplicativo"}</td>
+                  <td>{c.teste ? <>{pct(c.teste.atual)} → <b>{pct(c.teste.novo)}</b></> : "-"}</td>
+                  <td>{c.correcoes && c.correcoes.atual !== null && c.correcoes.novo !== null
+                    ? <>{pct(c.correcoes.atual)} → <b>{pct(c.correcoes.novo)}</b> <span className="muted">({c.correcoes.separadas})</span></> : "-"}</td>
+                  <td>{{ aprovado: "entrou", recusado: "recusado", pendente: "aguardando aprovação" }[c.decisao]}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
 
       <h2 className="subtitulo">O que mudou (changelog)</h2>

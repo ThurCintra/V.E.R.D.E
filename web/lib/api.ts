@@ -50,6 +50,12 @@ export type RelatorioGrupo = {
   contaminacao: Record<string, { lotes: number; itens: number; errados: number; taxa: number }>;
   impacto: Impact;
 };
+export type Candidato = {
+  ts: string; origem: "aplicativo" | "site";
+  teste: { atual: number; novo: number } | null;
+  correcoes: { atual: number | null; novo: number | null; separadas: number } | null;
+  recomendado: boolean | null; decisao: "aprovado" | "recusado" | "pendente";
+};
 export type TaxasCorrecao = Record<string, {
   registrados: number; confirmados: number; corrigidos: number; para: Record<string, number>; taxa: number | null;
 }>;
@@ -113,6 +119,7 @@ export const api = {
       method: "POST", headers: { "Content-Type": "application/json", "X-Chave-Grupo": chave },
       body: JSON.stringify({ lixeira, itens, errados }),
     }),
+  candidatos: () => call<Candidato[]>("/model/candidates"),
   taxasCorrecao: () => call<TaxasCorrecao>("/corrections/rates"),
   apagarGrupo: (codigo: string, chave: string) =>
     call<{ apagado: string }>(`/grupos/${encodeURIComponent(codigo)}`, { method: "DELETE", headers: { "X-Chave-Grupo": chave } }),

@@ -450,6 +450,9 @@ def create_app(
                 result = retrain(epochs=RETRAIN_EPOCHS,
                                  on_epoch=lambda e, total: state.retrain.update(epoch=e, total=total))
                 state.retrain["result"] = asdict(result)
+                from src.candidatos import do_retreino, registrar
+
+                registrar(do_retreino(result))  # o antes/depois fica na página do modelo (7.7)
                 if result.accepted:
                     state.detector = Detector.from_env()  # o motor passa a usar o modelo novo
             except Exception as err:
@@ -459,6 +462,19 @@ def create_app(
 
         threading.Thread(target=work, name="verde-retreino", daemon=True).start()
         return state.retrain
+
+    @api.get("/model/candidates")
+    def model_candidates(request: Request):
+        """Antes e depois de cada candidato a modelo, aprovado ou não (aplicativo e treino semanal do site)."""
+        from src import candidatos
+
+        state = request.app.state
+        agora = time.monotonic()
+        cache = getattr(state, "candidatos_site", None)
+        if cache is None or agora - cache[0] > 3600:  # o Hugging Face é consultado no máximo 1 vez por hora
+            cache = (agora, community.historico() if community.model_repo() else [])
+            state.candidatos_site = cache
+        return sorted(candidatos.listar() + cache[1], key=lambda e: e["ts"], reverse=True)[: candidatos.MAX]
 
     @api.get("/retrain")
     def retrain_status(request: Request):
