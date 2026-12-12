@@ -72,6 +72,7 @@ export type RelatorioGrupo = {
   participantes: number;
   contaminacao: Record<string, { lotes: number; itens: number; errados: number; taxa: number }>;
   impacto: Impact;
+  meta?: Meta | null;
 };
 export type Candidato = {
   ts: string; origem: "aplicativo" | "site";

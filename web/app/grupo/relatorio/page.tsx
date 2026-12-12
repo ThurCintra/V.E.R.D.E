@@ -1,5 +1,6 @@
 "use client";
 
+import { BarraMeta } from "@/components/Meta";
 import { useEffect, useState } from "react";
 import { api, type RelatorioGrupo } from "@/lib/api";
 import { LIXEIRAS, br, categoria } from "@/lib/categorias";
@@ -110,6 +111,7 @@ export default function RelatorioDoGrupo() {
       <h1 className="titulo">{rel.grupo.nome}</h1>
       <p className="muted">Código {rel.grupo.codigo} · gerado em {new Date().toLocaleDateString("pt-BR")} · {rel.participantes}{" "}
         {rel.participantes === 1 ? "participante" : "participantes"}</p>
+      {rel.meta && <BarraMeta meta={rel.meta} />}
 
       <div className="rel-grade">
         <section>

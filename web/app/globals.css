@@ -401,3 +401,8 @@ label.pesquisa-pergunta { font-weight: 650; display: block; }
 .campo-largo input { min-height: 40px; }
 .moderacao-item { display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap;
   border-top: 1px solid var(--border); padding: 12px 0; }
+.meta { display: grid; gap: 6px; margin: 10px 0; max-width: 560px; }
+.meta-barra { height: 14px; border-radius: 999px; background: var(--border); overflow: hidden; }
+.meta-barra span { display: block; height: 100%; border-radius: 999px;
+  background: linear-gradient(90deg, #D62828, #1D4ED8, #F2C200, #2A9D3A, #7B4A1E); }
+.meta-dono { flex-basis: 100%; }

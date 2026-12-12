@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
+import { DefinirMeta, MetaDoGrupo } from "@/components/Meta";
 import { entrar, esquecerMeu, grupoAtual, guardarMeu, meusGrupos, sairDoGrupo, type GrupoAtual, type MeuGrupo } from "@/lib/grupo";
 
 const TIPOS = [
@@ -70,6 +71,9 @@ export default function PaginaGrupo() {
             Este aparelho está em <b>{atual.nome}</b> (<code>{atual.codigo}</code>) como <b>{atual.apelido}</b>.{" "}
             <button className="btn-link" onClick={() => { sairDoGrupo(); setAtual(null); }}>Sair do grupo</button>
           </p>
+        ) : null}
+        {atual ? (
+          <MetaDoGrupo codigo={atual.codigo} />
         ) : (
           <form className="form-linha" onSubmit={onEntrar}>
             <label>Código do grupo<input value={codigo} onChange={(e) => setCodigo(e.target.value)} placeholder="VERDE-7B-K3QX" required
@@ -122,6 +126,7 @@ export default function PaginaGrupo() {
                   <a className="btn" href={`/grupo/relatorio/?codigo=${encodeURIComponent(g.codigo)}`}>Relatório</a>
                   <button className="btn-link small" onClick={() => { esquecerMeu(g.codigo); setMeus(meusGrupos()); }}>
                     esquecer neste aparelho</button>
+                  <DefinirMeta codigo={g.codigo} chave={g.chave} />
                 </li>
               ))}
             </ul>
