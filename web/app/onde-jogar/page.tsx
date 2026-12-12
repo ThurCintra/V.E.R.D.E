@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { LIXEIRAS } from "@/lib/categorias";
 import { DESCARTE, buscar, lixeiraDe, type ItemDescarte } from "@/lib/descarte";
 import { Selo } from "@/components/Lixeira";
-import { cidadeSalva, regraLocal, salvarCidade } from "@/lib/cidade";
+import { cidadeSalva, detectarCidade, regraLocal, salvarCidade } from "@/lib/cidade";
 
 const SUGESTOES = ["isopor", "caixa de pizza", "salgadinho", "pilha", "espelho", "caixa de leite", "óleo", "cápsula de café"];
 
@@ -37,7 +37,26 @@ function Ficha({ it, cidade }: { it: ItemDescarte; cidade: string }) {
 export default function OndeJogar() {
   const [q, setQ] = useState("");
   const [cidade, setCidade] = useState("");
+  const [achandoCidade, setAchandoCidade] = useState(false);
+  const [erroCidade, setErroCidade] = useState<string | null>(null);
   useEffect(() => setCidade(cidadeSalva()), []);
+
+  function mudarCidade(nome: string) {
+    setCidade(nome);
+    salvarCidade(nome);
+  }
+
+  async function minhaCidade() {
+    setErroCidade(null);
+    setAchandoCidade(true);
+    try {
+      mudarCidade(await detectarCidade());
+    } catch (e) {
+      setErroCidade((e as Error).message);
+    } finally {
+      setAchandoCidade(false);
+    }
+  }
   const achados = useMemo(() => buscar(q), [q]);
   const pegadinhas = useMemo(() => DESCARTE.filter((it) => it.pegadinha), []);
 
@@ -56,11 +75,17 @@ export default function OndeJogar() {
         ))}
       </p>
 
-      <label className="cidade small">
-        Sua cidade (opcional, fica só neste aparelho):{" "}
-        <input value={cidade} onChange={(e) => { setCidade(e.target.value); salvarCidade(e.target.value); }}
-          placeholder="Ex.: Campinas - SP" autoComplete="address-level2" />
-      </label>
+      <div className="cidade small">
+        <label>
+          Sua cidade (opcional, fica só neste aparelho):{" "}
+          <input value={cidade} onChange={(e) => mudarCidade(e.target.value)}
+            placeholder="Ex.: Campinas - SP" autoComplete="address-level2" />
+        </label>{" "}
+        <button className="btn-link" type="button" onClick={minhaCidade} disabled={achandoCidade}>
+          {achandoCidade ? "procurando..." : "descobrir pela localização"}
+        </button>
+        {erroCidade && <span className="error" role="alert"> {erroCidade}</span>}
+      </div>
 
       <div aria-live="polite">
         {q.trim().length >= 2 && achados.length === 0 && (
