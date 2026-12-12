@@ -5,6 +5,7 @@ import { api, type PainelPublico } from "@/lib/api";
 import { LIXEIRAS, categoria } from "@/lib/categorias";
 import { DESCARTE } from "@/lib/descarte";
 import { Selo } from "@/components/Lixeira";
+import RelatorioEmbalagens from "@/components/RelatorioEmbalagens";
 
 const TIPOS: Record<string, [string, string]> = {
   turma: ["turma", "turmas"], andar: ["andar", "andares"], setor: ["setor", "setores"], grupo: ["grupo", "grupos"],
@@ -71,6 +72,8 @@ export default function Painel() {
           )}
         </>
       )}
+
+      <RelatorioEmbalagens />
 
       <h2 className="subtitulo">Dados abertos</h2>
       <p>
