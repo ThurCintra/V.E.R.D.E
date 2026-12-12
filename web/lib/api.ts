@@ -111,6 +111,12 @@ export const api = {
     body.append("file", file, "foto.jpg");
     return call<DetectResult>("/detect?save=false&deep_scan=true", { method: "POST", body });
   },
+  /** Um quadro da câmera ao vivo: sem Deep Scan (rápido) e sem gravar nada. */
+  detectarQuadro(file: Blob) {
+    const body = new FormData();
+    body.append("file", file, "quadro.jpg");
+    return call<DetectResult>("/detect?save=false&deep_scan=false", { method: "POST", body });
+  },
   register: (items: Pick<Detection, "label" | "category" | "confidence" | "weight_g">[], grupo?: string | null) =>
     call<{ saved: number }>("/history", {
       method: "POST",
