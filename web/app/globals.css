@@ -412,3 +412,14 @@ label.pesquisa-pergunta { font-weight: 650; display: block; }
 .camera-botoes { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
 .btn.desligado { opacity: 0.5; pointer-events: none; }
 .instalar { margin-top: 14px; }
+.totem { position: fixed; inset: 0; z-index: 50; background: #0d1410; display: grid; grid-template-rows: 1fr auto; }
+.totem video { position: absolute; right: 16px; top: 16px; width: 22vw; max-width: 320px; border-radius: 16px; z-index: 2; }
+.totem-espera, .totem-lixeira { display: grid; place-content: center; text-align: center; gap: 8px; padding: 24px; }
+.totem-espera p { font-size: clamp(28px, 5vw, 64px); margin: 0; }
+.totem-espera .small { font-size: clamp(18px, 2.4vw, 30px); opacity: .7; }
+.totem-lixeira { justify-items: center; }
+.totem-item { font-size: clamp(24px, 4vw, 48px); margin: 0; }
+.totem-bin { font-size: clamp(48px, 10vw, 140px); font-weight: 800; margin: 0; line-height: 1; }
+.totem-nome { font-size: clamp(24px, 4vw, 52px); margin: 0; }
+.totem-rodape { display: flex; gap: 16px; justify-content: space-between; align-items: center; padding: 12px 20px; background: #00000080; font-size: 15px; flex-wrap: wrap; }
+.totem-erro { position: absolute; left: 16px; top: 16px; z-index: 3; }
