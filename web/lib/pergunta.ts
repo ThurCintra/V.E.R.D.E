@@ -27,18 +27,13 @@ export function fichasDaPergunta(pergunta: string, extras: ItemDescarte[] = [], 
   const palavras = q.split(" ").filter((p) => p.length >= 3 && !PARADAS.has(p) && !SUJO.test(p)).map(singular);
   const achados: ItemDescarte[] = [];
   const junta = (lista: ItemDescarte[]) => { for (const it of lista) if (!achados.some((a) => a.id === it.id)) achados.push(it); };
-  const tentar = (texto: string) => junta([...buscar(texto, max), ...buscarExtras(texto, extras)]);
+  const tentar = (texto: string) => junta(buscar(texto, max, extras));
   tentar(q);
   if (palavras.length) tentar(palavras.join(" "));
   // pares de palavras ("caixa pizza") e depois palavras soltas ("isopor")
   for (let i = 0; i + 1 < palavras.length && achados.length < max; i++) tentar(`${palavras[i]} ${palavras[i + 1]}`);
   for (const p of palavras) if (achados.length < max && p.length >= 4) tentar(p);
   return achados.slice(0, max);
-}
-
-function buscarExtras(texto: string, extras: ItemDescarte[]) {
-  const q = normal(texto);
-  return extras.filter((it) => [it.nome, ...(it.outros ?? [])].some((n) => normal(n).includes(q)));
 }
 
 /** A resposta montada a partir das fichas, em até 3 frases. */

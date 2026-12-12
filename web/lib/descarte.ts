@@ -25,6 +25,10 @@ export type ItemDescarte = {
   partes?: string;
   /** Rótulos do detector (COCO, TrashNet, vocabulário aberto) que mostram esta ficha */
   labels?: string[];
+  /** Sugerida por um visitante e aprovada na revisão (biblioteca colaborativa) */
+  comunidade?: boolean;
+  /** Se a regra sugerida vale só numa cidade */
+  cidade?: string;
 };
 
 const PLASTICO = "Plástico", PAPEL = "Papel", METAL = "Metal", VIDRO = "Vidro", REJEITO = "Orgânico/Rejeito";
@@ -205,7 +209,7 @@ export function lixeiraDe(item: ItemDescarte): Lixeira {
 }
 
 /** Busca por nome ou sinônimo, sem acento e sem diferenciar maiúsculas. Os que começam com o texto vêm primeiro. */
-export function buscar(texto: string, max = 12): ItemDescarte[] {
+export function buscar(texto: string, max = 12, extras: ItemDescarte[] = []): ItemDescarte[] {
   const q = NORMAL(texto);
   if (q.length < 2) return [];
   const palavras = q.split(/\s+/);
@@ -216,7 +220,7 @@ export function buscar(texto: string, max = 12): ItemDescarte[] {
     if (nomes.some((n) => palavras.every((p) => n.includes(p)))) return 1;
     return 0;
   };
-  return DESCARTE.map((it) => ({ it, p: pontos(it) })).filter((x) => x.p > 0)
+  return [...DESCARTE, ...extras].map((it) => ({ it, p: pontos(it) })).filter((x) => x.p > 0)
     .sort((a, b) => b.p - a.p).slice(0, max).map((x) => x.it);
 }
 

@@ -102,6 +102,9 @@ export default function Ensinar() {
               <a href={api.url("/review/export")}>baixar (.zip)</a></>}</span>}
           </div>
         </details>
+        <p className="muted small" style={{ marginTop: 18 }}>
+          Fichas e embalagens que os visitantes ensinaram: <a href="/revisar/">revisar contribuições</a>.
+        </p>
       </div>
     </div>
   );

@@ -6,6 +6,8 @@ import { DESCARTE, buscar, lixeiraDe, type ItemDescarte } from "@/lib/descarte";
 import { Selo } from "@/components/Lixeira";
 import Perguntar from "@/components/Perguntar";
 import CodigoDeBarras from "@/components/CodigoDeBarras";
+import SugerirFicha from "@/components/SugerirFicha";
+import { fichasDaComunidade, fichasGuardadas } from "@/lib/comunidade";
 import { cidadeSalva, detectarCidade, regraLocal, salvarCidade } from "@/lib/cidade";
 
 const SUGESTOES = ["isopor", "caixa de pizza", "salgadinho", "pilha", "espelho", "caixa de leite", "óleo", "cápsula de café"];
@@ -19,6 +21,7 @@ function Ficha({ it, cidade }: { it: ItemDescarte; cidade: string }) {
         <h3>{it.nome}</h3>
         <Selo l={l} />
       </div>
+      {it.comunidade && <p className="muted small">Sugerida pela comunidade e revisada{it.cidade ? `; vale em ${it.cidade}` : ""}.</p>}
       {it.pegadinha && <p className="pegadinha">Costuma confundir: veja o porquê.</p>}
       {it.antes && <p><b>Antes de jogar:</b> {it.antes}</p>}
       {it.partes && <p><b>Separe as partes:</b> {it.partes}</p>}
@@ -59,7 +62,12 @@ export default function OndeJogar() {
       setAchandoCidade(false);
     }
   }
-  const achados = useMemo(() => buscar(q), [q]);
+  const [comunidade, setComunidade] = useState<ItemDescarte[]>([]);
+  useEffect(() => {
+    setComunidade(fichasGuardadas());
+    fichasDaComunidade().then(setComunidade);
+  }, []);
+  const achados = useMemo(() => buscar(q, 12, comunidade), [q, comunidade]);
   const pegadinhas = useMemo(() => DESCARTE.filter((it) => it.pegadinha), []);
 
   return (
@@ -94,10 +102,11 @@ export default function OndeJogar() {
           <p className="aviso">Não achei &quot;{q}&quot;. Na dúvida, <b>não jogue no reciclável</b>: um item errado pode
             estragar o lote. Pergunte à cooperativa ou à prefeitura.</p>
         )}
+        {q.trim().length >= 3 && achados.length === 0 && <SugerirFicha key={q} nomeInicial={q.trim()} cidade={cidade} />}
         <div className="fichas">{achados.map((it) => <Ficha key={it.id} it={it} cidade={cidade} />)}</div>
       </div>
 
-      <Perguntar />
+      <Perguntar extras={comunidade} />
       <CodigoDeBarras />
 
       {!q && (

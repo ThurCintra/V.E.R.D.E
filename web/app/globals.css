@@ -396,3 +396,8 @@ label.pesquisa-pergunta { font-weight: 650; display: block; }
 .partes { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
 .partes li { display: flex; gap: 10px; align-items: center; }
 .ensinar-embalagem { border-top: 1px solid var(--border); padding-top: 12px; margin-top: 6px; width: 100%; }
+.sugerir { margin-top: 12px; }
+.campo-largo { display: flex; flex-direction: column; gap: 4px; margin-top: 10px; }
+.campo-largo input { min-height: 40px; }
+.moderacao-item { display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap;
+  border-top: 1px solid var(--border); padding: 12px 0; }
