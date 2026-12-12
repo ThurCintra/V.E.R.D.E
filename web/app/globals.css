@@ -377,3 +377,10 @@ label.pesquisa-pergunta { font-weight: 650; display: block; }
 .codigo-pesquisa { font-size: 2.2rem; font-weight: 800; letter-spacing: 0.3em; }
 .pesquisa-resultado { margin: 8px 0; }
 .pesquisa-resultado summary { cursor: pointer; font-weight: 650; }
+
+/* ---------------------------------------------------------------- melhorias (projetos semelhantes) */
+.ok { border-radius: 14px; padding: 12px 16px; background: #e6f4ea; color: #1e4d2b; }
+.entrega, .cataki { margin-top: 22px; }
+.entrega-campos { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
+.entrega-campos label { display: flex; flex-direction: column; gap: 4px; }
+.entrega-campos input, .entrega-campos select { min-height: 40px; }

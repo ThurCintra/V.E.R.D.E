@@ -14,7 +14,30 @@ export type Detection = {
   probs: Record<string, number> | null;
 };
 export type DetectResult = { image: { width: number; height: number }; detections: Detection[] };
-export type Config = { public: boolean; donations: boolean; retrain: boolean; desktop_app_url: string };
+export type Config = { public: boolean; donations: boolean; retrain: boolean; desktop_app_url: string; assistant?: boolean };
+export type ParteEmbalagem = { parte: string; lixeira: string; material?: string };
+export type Embalagem = {
+  codigo: string; nome: string | null; marca: string | null; partes: ParteEmbalagem[];
+  fonte: "comunidade" | "openfoodfacts" | "nome" | "nenhuma"; palpite: boolean;
+};
+export type FichaSugerida = {
+  id: number; nome: string; outros: string | null; lixeira: string; antes: string | null; porque: string | null;
+  cidade: string | null; ts: string;
+};
+export type EmbalagemPendente = { id: number; codigo: string; nome: string; marca: string | null; partes: ParteEmbalagem[]; ts: string };
+export type ResumoEntregas = {
+  entregas: number; peso_kg: number; por_lixeira: Record<string, number>; por_destino: Record<string, number>;
+  para_cooperativas_kg: number; ultimas: { ts: string; destino: string; lugar: string | null; lixeira: string; peso_kg: number }[];
+};
+export type Meta = {
+  tipo: string; nome: string; alvo: number; feito: number; prazo: string | null; descricao: string | null;
+  criada_em: string; progresso: number; cumprida: boolean;
+};
+export type RelatorioEmbalagens = {
+  minimo: number; total: number; fontes: Record<string, number>;
+  marcas: { marca: string; consultas: number; sem_informacao: number; com_rejeito: number; varias_lixeiras: number; taxa_duvida: number }[];
+  sem_informacao: { codigo: string; nome: string; consultas: number }[];
+};
 export type Totals = { items: number; weight_kg: number; co2_kg: number; energy_kwh: number; water_l: number };
 export type Impact = {
   total: Totals;
@@ -133,6 +156,48 @@ export const api = {
   taxasCorrecao: () => call<TaxasCorrecao>("/corrections/rates"),
   apagarGrupo: (codigo: string, chave: string) =>
     call<{ apagado: string }>(`/grupos/${encodeURIComponent(codigo)}`, { method: "DELETE", headers: { "X-Chave-Grupo": chave } }),
+  // ---------------------------------------------------------------- melhorias (projetos semelhantes)
+  embalagem: (codigo: string) => call<Embalagem>(`/embalagem/${encodeURIComponent(codigo)}`),
+  lerEmbalagem(foto: Blob) {
+    const body = new FormData();
+    body.append("file", foto, "codigo.jpg");
+    return call<Embalagem>("/embalagem/ler", { method: "POST", body });
+  },
+  ensinarEmbalagem: (codigo: string, nome: string, marca: string, partes: ParteEmbalagem[]) =>
+    call<{ id: number; status: string }>("/embalagem/ensinar", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ codigo, nome, marca: marca || null, partes }),
+    }),
+  relatorioEmbalagens: () => call<RelatorioEmbalagens>("/embalagens/relatorio"),
+  pergunta: (pergunta: string, fichas: object[]) =>
+    call<{ resposta: string | null; lixeira: string | null; fonte: string }>("/pergunta", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pergunta, fichas }),
+    }),
+  sugerir: (f: { nome: string; lixeira: string; antes?: string; porque?: string; outros?: string; cidade?: string }) =>
+    call<{ id: number; status: string }>("/sugestoes", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(f),
+    }),
+  sugestoes: () => call<FichaSugerida[]>("/sugestoes"),
+  moderacao: (chave?: string) =>
+    call<{ fichas: FichaSugerida[]; embalagens: EmbalagemPendente[] }>("/moderacao", { headers: chave ? { "X-Admin-Key": chave } : {} }),
+  decidir: (tipo: "fichas" | "embalagens", id: number, aprovar: boolean, chave?: string) =>
+    call<{ ok: boolean }>(`/moderacao/${tipo}/${id}`, {
+      method: "POST", headers: { "Content-Type": "application/json", ...(chave ? { "X-Admin-Key": chave } : {}) },
+      body: JSON.stringify({ aprovar }),
+    }),
+  destinos: () => call<Record<string, string>>("/entregas/destinos"),
+  registrarEntrega: (e: { destino: string; lixeira: string; peso_kg: number; lugar?: string; grupo?: string | null }) =>
+    call<{ id: number }>("/entregas", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...e, grupo: e.grupo || null }),
+    }),
+  entregas: (days?: number) => call<ResumoEntregas>(`/entregas${days ? `?days=${days}` : ""}`),
+  meta: (codigo: string) => call<{ meta: Meta | null }>(`/grupos/${encodeURIComponent(codigo)}/meta`),
+  definirMeta: (codigo: string, chave: string, m: { tipo: string; alvo: number; prazo?: string; descricao?: string }) =>
+    call<{ meta: Meta }>(`/grupos/${encodeURIComponent(codigo)}/meta`, {
+      method: "PUT", headers: { "Content-Type": "application/json", "X-Chave-Grupo": chave },
+      body: JSON.stringify({ ...m, prazo: m.prazo || null, descricao: m.descricao || null }),
+    }),
+  apagarMeta: (codigo: string, chave: string) =>
+    call<{ meta: null }>(`/grupos/${encodeURIComponent(codigo)}/meta`, { method: "DELETE", headers: { "X-Chave-Grupo": chave } }),
   history: (days?: number) => call<Record_[]>(`/history${days ? `?days=${days}` : ""}`),
   impact: (days?: number) => call<Impact>(`/impact${days ? `?days=${days}` : ""}`),
   correct(crop: Blob, d: Detection, correct: string, donate: boolean, session: string) {

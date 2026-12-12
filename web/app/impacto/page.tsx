@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { api, type Impact, type Record_ } from "@/lib/api";
 import { LIXEIRAS, br } from "@/lib/categorias";
 import { Icone } from "@/components/Lixeira";
+import { ResumoDeEntregas } from "@/components/Entregas";
 
 const PERIODS = [
   { label: "7 dias", days: 7 },
@@ -103,6 +104,7 @@ export default function Impacto() {
             <p style={{ fontWeight: 650, margin: "0 0 14px" }}>Dia a dia</p>
             <PorDia records={records} />
           </div>
+          <ResumoDeEntregas days={days || undefined} />
           <p style={{ display: "flex", gap: 12, flexWrap: "wrap", marginTop: 22 }}>
             <a className="btn btn-primary" href={api.url(`/report.pdf${days ? `?days=${days}` : ""}`)}>Baixar relatório (PDF)</a>
             <a className="btn" href={api.url(`/report.csv${days ? `?days=${days}` : ""}`)}>Planilha (CSV)</a>

@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { TIPOS, buscarPontos, geocodificar, type Ponto, type Tipo } from "@/lib/pontos";
 import { br } from "@/lib/categorias";
 import Lembrete from "@/components/Lembrete";
+import { RegistrarEntrega } from "@/components/Entregas";
 import { curadosPerto, linkPontoErrado } from "@/lib/curados";
 
 const Mapa = dynamic(() => import("@/components/Mapa"), { ssr: false, loading: () => <div className="mapa" /> });
@@ -153,6 +154,17 @@ export default function PaginaMapa() {
           </p>
         </>
       )}
+
+      <div className="panel cataki">
+        <h2 className="subtitulo" style={{ marginTop: 0 }}>Não dá para levar? Chame um catador</h2>
+        <p className="small">O <b>Cataki</b> é um aplicativo brasileiro e gratuito que liga quem tem material reciclável a
+          catadores e catadoras da sua região, que buscam em casa. O catador combina o valor direto com você, e o app não
+          cobra comissão.</p>
+        <p className="small"><a className="btn" href="https://www.cataki.org/" target="_blank" rel="noreferrer">Abrir o Cataki</a>
+          <span className="muted"> · site externo, que não é do V.E.R.D.E.</span></p>
+      </div>
+
+      <RegistrarEntrega lugarSugerido={pontos.find((p) => p.id === selecionado)?.nome} />
     </>
   );
 }
