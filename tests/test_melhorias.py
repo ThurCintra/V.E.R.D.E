@@ -84,6 +84,7 @@ def test_partes_do_open_food_facts_e_do_nome():
     assert {"parte": "pote", "lixeira": "Vidro"} in [{k: p[k] for k in ("parte", "lixeira")} for p in partes]
     assert any(p["parte"] == "tampa" and p["lixeira"] == "Plástico" for p in partes)
     assert len(partes) == 2  # o rótulo sem material fica de fora
+    assert {p["material"] for p in partes} == {"vidro", "PP (5)"}
     assert partes_do_nome("Refrigerante Coca-Cola 2Lt") == [{"parte": "garrafa plástica", "lixeira": "Plástico"}]
     assert partes_do_nome("Cerveja Lata 350ml")[0]["lixeira"] == "Metal"
     assert partes_do_nome("Batata Chips Ondulada")[0]["lixeira"] == "Orgânico/Rejeito"

@@ -212,6 +212,24 @@ def lixeira_do_material(material: str) -> str | None:
     return None
 
 
+_MATERIAL_PT = [  # nome do material em português, do mais específico para o mais geral
+    ("pet", "PET (1)"), ("hdpe", "PEAD (2)"), ("pvc", "PVC (3)"), ("ldpe", "PEBD (4)"), ("pp-5", "PP (5)"),
+    ("polypropylene", "PP (5)"), ("polystyrene", "isopor/PS (6)"), ("liquid-beverage-carton", "longa vida"),
+    ("tetra", "longa vida"), ("carton", "longa vida"), ("aluminium", "alumínio"), ("aluminum", "alumínio"),
+    ("steel", "aço"), ("tin", "lata de aço"), ("metal", "metal"), ("glass", "vidro"), ("cardboard", "papelão"),
+    ("paper", "papel"), ("multilayer", "multicamada"), ("composite", "multicamada"), ("plastic", "plástico"),
+    ("wood", "madeira"), ("ceramic", "cerâmica"),
+]
+
+
+def _material_pt(material: str) -> str:
+    m = (material or "").lower().removeprefix("en:")
+    for chave, nome in _MATERIAL_PT:
+        if chave in m:
+            return nome
+    return m.replace("-", " ")
+
+
 def _forma(shape: str) -> str:
     s = (shape or "").lower().removeprefix("en:")
     for chave, nome in _FORMAS.items():
@@ -227,11 +245,11 @@ def partes_do_off(produto: dict) -> list[dict]:
         lixeira = lixeira_do_material(p.get("material", ""))
         if lixeira:
             partes.append({"parte": _forma(p.get("shape", "")), "lixeira": lixeira,
-                           "material": (p.get("material") or "").removeprefix("en:").replace("-", " ")})
+                           "material": _material_pt(p.get("material", ""))})
     if not partes:  # às vezes só há a lista de materiais, sem as partes
         for m in produto.get("packaging_materials_tags") or []:
             if lixeira := lixeira_do_material(m):
-                partes.append({"parte": "embalagem", "lixeira": lixeira, "material": m.removeprefix("en:")})
+                partes.append({"parte": "embalagem", "lixeira": lixeira, "material": _material_pt(m)})
     vistos, unicas = set(), []
     for p in partes:
         if (p["parte"], p["lixeira"]) not in vistos:

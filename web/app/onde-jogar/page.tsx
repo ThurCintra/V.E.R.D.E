@@ -5,6 +5,7 @@ import { LIXEIRAS } from "@/lib/categorias";
 import { DESCARTE, buscar, lixeiraDe, type ItemDescarte } from "@/lib/descarte";
 import { Selo } from "@/components/Lixeira";
 import Perguntar from "@/components/Perguntar";
+import CodigoDeBarras from "@/components/CodigoDeBarras";
 import { cidadeSalva, detectarCidade, regraLocal, salvarCidade } from "@/lib/cidade";
 
 const SUGESTOES = ["isopor", "caixa de pizza", "salgadinho", "pilha", "espelho", "caixa de leite", "óleo", "cápsula de café"];
@@ -65,7 +66,7 @@ export default function OndeJogar() {
     <>
       <h1 className="titulo">Onde jogar?</h1>
       <p className="lead muted">Digite o nome do item. Funciona sem foto e sem internet.</p>
-      <label className="busca">
+      <label className="busca" id="busca-topo">
         <span className="sr-only">Nome do item</span>
         <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ex.: isopor, pilha, caixa de pizza"
           autoFocus autoComplete="off" aria-describedby="busca-ajuda" />
@@ -97,6 +98,7 @@ export default function OndeJogar() {
       </div>
 
       <Perguntar />
+      <CodigoDeBarras />
 
       {!q && (
         <>

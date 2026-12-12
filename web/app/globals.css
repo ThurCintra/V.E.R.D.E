@@ -390,3 +390,9 @@ label.pesquisa-pergunta { font-weight: 650; display: block; }
 .resposta { margin-top: 14px; display: grid; gap: 8px; justify-items: start; }
 .resposta p { margin: 0; }
 .resposta-ia { border-left: 3px solid var(--border); padding-left: 10px; }
+.codigo { margin-top: 22px; }
+.codigo-camera { margin-top: 12px; max-width: 520px; }
+.codigo-camera video { width: 100%; border-radius: 16px; background: #000; }
+.partes { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+.partes li { display: flex; gap: 10px; align-items: center; }
+.ensinar-embalagem { border-top: 1px solid var(--border); padding-top: 12px; margin-top: 6px; width: 100%; }
