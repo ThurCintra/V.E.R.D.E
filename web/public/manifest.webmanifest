@@ -9,10 +9,49 @@
   "background_color": "#16211B",
   "theme_color": "#16211B",
   "icons": [
-    { "src": "/icone.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
-    { "src": "/icone.png", "sizes": "256x256", "type": "image/png", "purpose": "any" }
+    {
+      "src": "/icone.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "/icone.png",
+      "sizes": "256x256",
+      "type": "image/png",
+      "purpose": "any"
+    }
   ],
   "shortcuts": [
-    { "name": "Onde jogar?", "url": "/onde-jogar/", "description": "Procurar um item pelo nome, sem internet" }
+    {
+      "name": "Onde jogar?",
+      "url": "/onde-jogar/",
+      "description": "Procurar um item pelo nome, sem internet"
+    },
+    {
+      "name": "Código de barras",
+      "url": "/onde-jogar/#codigo-titulo",
+      "description": "Ler o código de barras de uma embalagem"
+    }
+  ],
+  "share_target": {
+    "action": "/compartilhar/",
+    "method": "POST",
+    "enctype": "multipart/form-data",
+    "params": {
+      "title": "titulo",
+      "files": [
+        {
+          "name": "foto",
+          "accept": [
+            "image/*"
+          ]
+        }
+      ]
+    }
+  },
+  "categories": [
+    "education",
+    "utilities"
   ]
 }

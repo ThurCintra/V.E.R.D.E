@@ -6,6 +6,7 @@ import Triagem from "@/components/Triagem";
 import { api, type Config, type DetectResult } from "@/lib/api";
 import { LIXEIRAS, falaLixeira } from "@/lib/categorias";
 import { Icone, fundo } from "@/components/Lixeira";
+import Instalar from "@/components/Instalar";
 
 const HEIGHTS = [78, 92, 100, 86, 70, 60];  // as lixeiras do desenho, de alturas diferentes
 const LENTO_MS = 6000;  // depois disso, avisa que a conexão está lenta
@@ -24,6 +25,16 @@ export default function Separar() {
   const input = useRef<HTMLInputElement>(null);
 
   useEffect(() => { api.config().then(setConfig).catch(() => undefined); }, []);
+  // Foto que chegou pelo "Compartilhar" do celular (o service worker guarda e redireciona para /?compartilhado=1)
+  useEffect(() => {
+    if (!new URLSearchParams(location.search).has("compartilhado") || !("caches" in window)) return;
+    history.replaceState(null, "", "/");
+    caches.open("compartilhado").then(async (c) => {
+      const r = await c.match("/__foto-compartilhada");
+      if (r) { await c.delete("/__foto-compartilhada"); analyze(await r.blob()); }
+    }).catch(() => undefined);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   // Modo grupo: um aparelho para a turma ou a equipe (letra grande, "Próximo item", sem doação). Fica no aparelho.
   useEffect(() => { try { setGrupo(localStorage.getItem("verde-grupo") === "1"); } catch { /* padrão */ } }, []);
   useEffect(() => {
@@ -113,6 +124,7 @@ export default function Separar() {
           <input type="checkbox" checked={grupo} onChange={(e) => setGrupo(e.target.checked)} />
           Modo grupo: um aparelho para a turma ou a equipe (letra grande, botão &quot;Próximo item&quot;, sem doação)
         </label>
+        <Instalar />
         <p className="apoio small">
           O V.E.R.D.E. é <b>apoio</b> à separação: não substitui catadores e cooperativas, que fazem a triagem de verdade.
         </p>

@@ -4,7 +4,7 @@
 // - /api nunca é guardada (a análise da foto precisa do servidor).
 // Ao instalar, baixa todas as páginas e os arquivos que elas usam, então a busca "Onde jogar?" funciona offline
 // mesmo que a pessoa nunca a tenha aberto. Mude VERSAO para forçar a limpeza do cache antigo.
-const VERSAO = "verde-v7";
+const VERSAO = "verde-v8";
 const PAGINAS = ["/", "/onde-jogar/", "/impacto/", "/ensinar/", "/metodologia/", "/modelo/", "/privacidade/",
   "/atividades/", "/atividades/etiquetas/", "/mapa/",
   "/grupo/", "/grupo/relatorio/", "/painel/"];
@@ -43,6 +43,22 @@ self.addEventListener("activate", (event) => {
 self.addEventListener("fetch", (event) => {
   const req = event.request;
   const url = new URL(req.url);
+
+  // "Compartilhar" do celular (share_target do manifesto): guarda a foto e abre a tela de separar com ela
+  if (req.method === "POST" && url.origin === self.location.origin && url.pathname === "/compartilhar/") {
+    event.respondWith((async () => {
+      try {
+        const dados = await req.formData();
+        const foto = dados.get("foto");
+        if (foto && typeof foto !== "string") {
+          await (await caches.open("compartilhado")).put("/__foto-compartilhada", new Response(foto, { headers: { "Content-Type": foto.type || "image/jpeg" } }));
+          return Response.redirect("/?compartilhado=1", 303);
+        }
+      } catch { /* sem foto: abre a tela normal */ }
+      return Response.redirect("/", 303);
+    })());
+    return;
+  }
   if (req.method !== "GET" || url.origin !== self.location.origin || url.pathname.startsWith("/api")) return;
 
   if (req.mode === "navigate") {
