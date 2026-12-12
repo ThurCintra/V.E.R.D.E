@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { LIXEIRAS } from "@/lib/categorias";
 import { DESCARTE, buscar, lixeiraDe, type ItemDescarte } from "@/lib/descarte";
 import { Selo } from "@/components/Lixeira";
+import Perguntar from "@/components/Perguntar";
 import { cidadeSalva, detectarCidade, regraLocal, salvarCidade } from "@/lib/cidade";
 
 const SUGESTOES = ["isopor", "caixa de pizza", "salgadinho", "pilha", "espelho", "caixa de leite", "óleo", "cápsula de café"];
@@ -94,6 +95,8 @@ export default function OndeJogar() {
         )}
         <div className="fichas">{achados.map((it) => <Ficha key={it.id} it={it} cidade={cidade} />)}</div>
       </div>
+
+      <Perguntar />
 
       {!q && (
         <>

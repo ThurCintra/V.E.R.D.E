@@ -384,3 +384,9 @@ label.pesquisa-pergunta { font-weight: 650; display: block; }
 .entrega-campos { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
 .entrega-campos label { display: flex; flex-direction: column; gap: 4px; }
 .entrega-campos input, .entrega-campos select { min-height: 40px; }
+.perguntar { margin-top: 22px; }
+.perguntar-linha { display: flex; gap: 10px; flex-wrap: wrap; }
+.perguntar-linha input { flex: 1 1 260px; min-height: 44px; }
+.resposta { margin-top: 14px; display: grid; gap: 8px; justify-items: start; }
+.resposta p { margin: 0; }
+.resposta-ia { border-left: 3px solid var(--border); padding-left: 10px; }
