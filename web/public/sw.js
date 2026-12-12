@@ -4,7 +4,7 @@
 // - /api nunca é guardada (a análise da foto precisa do servidor).
 // Ao instalar, baixa todas as páginas e os arquivos que elas usam, então a busca "Onde jogar?" funciona offline
 // mesmo que a pessoa nunca a tenha aberto. Mude VERSAO para forçar a limpeza do cache antigo.
-const VERSAO = "verde-v6";
+const VERSAO = "verde-v7";
 const PAGINAS = ["/", "/onde-jogar/", "/impacto/", "/ensinar/", "/metodologia/", "/modelo/", "/privacidade/",
   "/atividades/", "/atividades/etiquetas/", "/mapa/",
   "/grupo/", "/grupo/relatorio/", "/painel/"];
@@ -77,4 +77,63 @@ self.addEventListener("fetch", (event) => {
       return resp;
     })),
   );
+});
+
+// ---------------------------------------------------------------- aviso da coleta (melhoria 8)
+// A página manda os dias da coleta; com o site instalado (Chrome/Edge), o "periodicsync" acorda o service worker de
+// tempos em tempos e ele avisa na véspera à noite ou no dia. Mesma regra de web/lib/aviso.ts.
+const CACHE_AVISO = "aviso-coleta";  // fora do prefixo "verde-", que é limpo a cada versão
+const JS_DIA = { SU: 0, MO: 1, TU: 2, WE: 3, TH: 4, FR: 5, SA: 6 };
+
+async function lerAviso() {
+  const r = await (await caches.open(CACHE_AVISO)).match("/__aviso.json");
+  return r ? r.json() : { aviso: null, ultimo: null };
+}
+
+async function gravarAviso(dados) {
+  await (await caches.open(CACHE_AVISO)).put("/__aviso.json", new Response(JSON.stringify(dados)));
+}
+
+function avisoDevido(a, agora, ultimo) {
+  const [h, m] = a.hora.split(":").map(Number);
+  let coleta = null;
+  for (let i = 0; i <= 7 && !coleta; i++) {
+    const d = new Date(agora);
+    d.setDate(d.getDate() + i);
+    d.setHours(h, m, 0, 0);
+    if (d > agora && a.dias.some((x) => JS_DIA[x] === d.getDay())) coleta = d;
+  }
+  if (!coleta) return null;
+  const inicio = new Date(coleta);
+  if (a.quando === "vespera") { inicio.setDate(inicio.getDate() - 1); inicio.setHours(19, 0, 0, 0); }
+  else inicio.setTime(coleta.getTime() - 2 * 3600 * 1000);
+  const chave = `${coleta.getFullYear()}-${coleta.getMonth() + 1}-${coleta.getDate()}`;
+  return agora >= inicio && ultimo !== chave ? chave : null;
+}
+
+async function conferirAviso() {
+  const dados = await lerAviso();
+  if (!dados.aviso) return;
+  const chave = avisoDevido(dados.aviso, new Date(), dados.ultimo);
+  if (!chave) return;
+  await gravarAviso({ ...dados, ultimo: chave });
+  const texto = dados.aviso.quando === "vespera"
+    ? `Amanhã tem coleta seletiva às ${dados.aviso.hora}. Separe o reciclável limpo e seco.`
+    : `Hoje tem coleta seletiva às ${dados.aviso.hora}. Ponha o reciclável para fora antes do caminhão passar.`;
+  await self.registration.showNotification("Coleta seletiva", { body: texto, icon: "/icone.png", tag: "verde-coleta", lang: "pt-BR" });
+}
+
+self.addEventListener("message", (event) => {
+  if (event.data?.tipo === "aviso-coleta") {
+    event.waitUntil(lerAviso().then((d) => gravarAviso({ aviso: event.data.aviso, ultimo: d.ultimo })));
+  }
+});
+
+self.addEventListener("periodicsync", (event) => {
+  if (event.tag === "verde-coleta") event.waitUntil(conferirAviso());
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  event.waitUntil(self.clients.matchAll({ type: "window" }).then((cs) => (cs[0] ? cs[0].focus() : self.clients.openWindow("/mapa/"))));
 });

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { esvaziarFila, pendentes } from "@/lib/fila";
+import { conferirAviso } from "@/lib/aviso";
 
 /** Registra o service worker (site instalável e offline), mostra quando está sem internet e manda a fila de
  * registros quando a conexão volta. */
@@ -13,6 +14,7 @@ export default function Offline() {
     if ("serviceWorker" in navigator && process.env.NODE_ENV === "production") {
       navigator.serviceWorker.register("/sw.js").catch(() => undefined);
     }
+    conferirAviso().catch(() => undefined);  // o aviso da coleta, se estiver na hora
     const atualizar = async () => {
       setOnline(navigator.onLine);
       if (navigator.onLine) await esvaziarFila();

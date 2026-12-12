@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { avisoSalvo, desligarAviso, ligarAviso, linkGoogleAgenda } from "@/lib/aviso";
 
 const DIAS = [
   { id: "MO", nome: "segunda" }, { id: "TU", nome: "terça" }, { id: "WE", nome: "quarta" }, { id: "TH", nome: "quinta" },
@@ -41,6 +42,22 @@ export function gerarIcs(dias: string[], hora: string, agora = new Date()): stri
 export default function Lembrete() {
   const [dias, setDias] = useState<string[]>([]);
   const [hora, setHora] = useState("08:00");
+  const [quando, setQuando] = useState<"vespera" | "dia">("vespera");
+  const [avisoLigado, setAvisoLigado] = useState(false);
+  const [msgAviso, setMsgAviso] = useState<string | null>(null);
+
+  useEffect(() => {
+    const a = avisoSalvo();
+    if (a) { setDias(a.dias); setHora(a.hora); setQuando(a.quando); setAvisoLigado(true); }
+  }, []);
+
+  async function avisar() {
+    setMsgAviso(null);
+    const r = await ligarAviso({ dias, hora, quando });
+    if (r === "ok") { setAvisoLigado(true); setMsgAviso("Pronto: este aparelho vai avisar. Com o site instalado, avisa mesmo com ele fechado."); }
+    else if (r === "negado") setMsgAviso("O navegador não deixou mostrar notificações. Libere nas configurações do site ou use o calendário.");
+    else setMsgAviso("Este navegador não mostra notificações. Use o calendário (.ics ou Google Agenda).");
+  }
 
   function baixar() {
     const blob = new Blob([gerarIcs(dias, hora)], { type: "text/calendar;charset=utf-8" });
@@ -73,6 +90,29 @@ export default function Lembrete() {
         <button className="btn btn-primary" disabled={!dias.length || !hora} onClick={baixar}>Baixar lembrete (.ics)</button>
       </div>
       <p className="small muted">Avisa 12 horas antes. Se a prefeitura mudar o dia, apague o lembrete do calendário e gere outro.</p>
+
+      <h3 className="small" style={{ margin: "16px 0 6px" }}>Outros jeitos de ser lembrado</h3>
+      <div className="form-linha">
+        <a className={`btn${dias.length ? "" : " desligado"}`} aria-disabled={!dias.length}
+          href={dias.length ? linkGoogleAgenda(dias, hora) : undefined} target="_blank" rel="noreferrer">
+          Pôr no Google Agenda (avisa por e-mail ou celular)</a>
+      </div>
+      <div className="form-linha" style={{ marginTop: 10 }}>
+        <label>Avisar neste aparelho<select value={quando} onChange={(e) => setQuando(e.target.value as "vespera" | "dia")}>
+          <option value="vespera">na véspera, à noite</option>
+          <option value="dia">no dia, 2 horas antes</option>
+        </select></label>
+        <button className="btn" disabled={!dias.length || !hora} onClick={avisar}>{avisoLigado ? "Atualizar o aviso" : "Ligar o aviso"}</button>
+        {avisoLigado && <button className="btn-link small" onClick={async () => { await desligarAviso(); setAvisoLigado(false); setMsgAviso("Aviso desligado."); }}>
+          desligar</button>}
+      </div>
+      {msgAviso && <p className="small" role="status">{msgAviso}</p>}
+      <p className="small muted">
+        O aviso deste aparelho não passa por servidor nenhum: o próprio navegador confere a hora. Com o site instalado no
+        Chrome ou no Edge ele avisa mesmo fechado, mas o navegador pode atrasar algumas horas; nos outros, avisa quando você
+        abre o V.E.R.D.E. Para hora exata, prefira o calendário. O Google Agenda manda e-mail ou notificação conforme as
+        configurações da sua conta Google (site externo). Lembrete por SMS ainda não existe: precisaria de um serviço pago.
+      </p>
     </section>
   );
 }
