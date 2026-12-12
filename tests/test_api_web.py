@@ -32,7 +32,7 @@ def test_serve_a_interface_e_a_api_em_api(web):
     assert web.get("/api/health").json()["status"] == "ok"
     assert web.get("/api/config").json() == {
         "public": False, "donations": False, "retrain": True,
-        "desktop_app_url": paths.DESKTOP_APP_URL,
+        "desktop_app_url": paths.DESKTOP_APP_URL, "assistant": False,
     }
 
 

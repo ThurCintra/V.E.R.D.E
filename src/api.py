@@ -156,6 +156,9 @@ def create_app(
         from src.pesquisa import Pesquisa
 
         app.state.pesquisa = Pesquisa(app.state.db)
+        from src import rotas_melhorias
+
+        rotas_melhorias.iniciar(app.state)
         yield
         if db is None:
             app.state.db.close()
@@ -187,10 +190,12 @@ def create_app(
         }
 
     @api.get("/config")
-    def config():
-        """O que a interface deve mostrar: no site público, sem re-treino; a doação só com o Hugging Face ligado."""
+    def config(request: Request):
+        """O que a interface deve mostrar: no site público, sem re-treino; a doação só com o Hugging Face ligado;
+        ``assistant``: as perguntas em texto livre também têm resposta do Gemini (sem ele, só a do catálogo)."""
         return {"public": paths.PUBLIC, "donations": paths.PUBLIC and community.enabled(),
-                "retrain": not paths.PUBLIC, "desktop_app_url": paths.DESKTOP_APP_URL}
+                "retrain": not paths.PUBLIC, "desktop_app_url": paths.DESKTOP_APP_URL,
+                "assistant": request.app.state.assistente.ligado}
 
     @api.post("/ping")
     def ping(request: Request):
@@ -555,6 +560,9 @@ def create_app(
             headers={"Content-Disposition": 'attachment; filename="revisao.zip"'},
         )
 
+    from src import rotas_melhorias
+
+    rotas_melhorias.registrar(api)
     app.include_router(api)  # /detect, /impact… como sempre (ESP32, scripts)
     app.include_router(api, prefix="/api")  # a interface web
     if web_dir is not None and (web_dir / "index.html").is_file():

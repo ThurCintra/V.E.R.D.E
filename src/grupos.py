@@ -25,6 +25,7 @@ from src.database import Database
 TIPOS = ("turma", "andar", "setor", "grupo")
 ALFABETO = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"  # sem 0/O e 1/I, que confundem quem digita
 ATIVIDADES = ("quiz", "arraste", "pre", "pos", "treinamento", "controle")  # controle: fotos do gabarito (7.3)
+METAS = {"itens": "itens separados", "entregas_kg": "kg entregues a quem recicla", "atividades": "atividades feitas"}
 MAX_POR_DIA = 2000  # registros por grupo por dia: um aparelho com defeito não enche o banco
 
 SCHEMA = """
@@ -52,6 +53,15 @@ CREATE TABLE IF NOT EXISTS grupo_auditorias (  -- conferência de um lote: quant
     lixeira  TEXT NOT NULL,
     itens    INTEGER NOT NULL,
     errados  INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS grupo_metas (  -- meta coletiva (melhoria 7): nunca individual, nunca ranking
+    grupo     TEXT PRIMARY KEY REFERENCES grupos (codigo) ON DELETE CASCADE,
+    tipo      TEXT NOT NULL,     -- itens | entregas_kg | atividades
+    alvo      REAL NOT NULL,
+    prazo     TEXT,              -- AAAA-MM-DD (opcional)
+    descricao TEXT,
+    criada_em TEXT NOT NULL,
+    desde     TEXT NOT NULL      -- JSON: último id de cada tabela quando a meta foi criada (conta só o que vem depois)
 );
 CREATE TABLE IF NOT EXISTS grupo_participantes (
     grupo       TEXT NOT NULL REFERENCES grupos (codigo) ON DELETE CASCADE,
@@ -130,6 +140,9 @@ class Grupos:
             self._conn.execute("DELETE FROM grupo_atividades WHERE grupo = ?", (codigo,))
             self._conn.execute("DELETE FROM grupo_participantes WHERE grupo = ?", (codigo,))
             self._conn.execute("DELETE FROM grupo_auditorias WHERE grupo = ?", (codigo,))
+            self._conn.execute("DELETE FROM grupo_metas WHERE grupo = ?", (codigo,))
+            if self._conn.execute("SELECT 1 FROM sqlite_master WHERE name = 'entregas'").fetchone():
+                self._conn.execute("DELETE FROM entregas WHERE grupo = ?", (codigo,))
             self._conn.execute("DELETE FROM grupos WHERE codigo = ?", (codigo,))
 
     # ---------------------------------------------------------------- participar
@@ -183,6 +196,61 @@ class Grupos:
         ).fetchall()
         return {lx: {"lotes": n, "itens": i, "errados": e, "taxa": round(e / i, 4)} for lx, n, i, e in rows}
 
+    # ---------------------------------------------------------------- meta coletiva (melhoria 7)
+    def definir_meta(self, codigo: str, tipo: str, alvo: float, prazo: str | None = None,
+                     descricao: str | None = None) -> dict:
+        """Uma meta do grupo inteiro ("separar 500 itens até junho"). Substitui a anterior; o progresso conta a
+        partir de agora. Não existe meta nem placar individual."""
+        if tipo not in METAS:
+            raise ValueError("Tipo de meta desconhecido")
+        if not 0 < float(alvo) <= 1_000_000:
+            raise ValueError("A meta precisa ser um número maior que zero")
+        if prazo:
+            try:
+                datetime.strptime(prazo, "%Y-%m-%d")
+            except ValueError as err:
+                raise ValueError("Prazo no formato AAAA-MM-DD") from err
+        codigo = normalizar_codigo(codigo)
+        with self._lock, self._conn:
+            desde = {t: self._conn.execute(f"SELECT COALESCE(MAX(id), 0) FROM {t}").fetchone()[0]
+                     for t in self._tabelas_meta()}
+            self._conn.execute(
+                "INSERT OR REPLACE INTO grupo_metas (grupo, tipo, alvo, prazo, descricao, criada_em, desde)"
+                " VALUES (?, ?, ?, ?, ?, ?, ?)",
+                (codigo, tipo, float(alvo), prazo or None, " ".join((descricao or "").split())[:120] or None, _agora(),
+                 json.dumps(desde)))
+        return self.meta(codigo)
+
+    def _tabelas_meta(self) -> list[str]:
+        """As tabelas que as metas contam (a de entregas só existe com src/entregas.py carregado)."""
+        existentes = {r[0] for r in self._conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
+        return [t for t in ("detections", "grupo_atividades", "entregas") if t in existentes]
+
+    def apagar_meta(self, codigo: str) -> None:
+        with self._lock, self._conn:
+            self._conn.execute("DELETE FROM grupo_metas WHERE grupo = ?", (normalizar_codigo(codigo),))
+
+    def meta(self, codigo: str) -> dict | None:
+        """A meta e quanto o grupo já fez desde que ela foi criada."""
+        codigo = normalizar_codigo(codigo)
+        row = self._conn.execute(
+            "SELECT tipo, alvo, prazo, descricao, criada_em, desde FROM grupo_metas WHERE grupo = ?", (codigo,)
+        ).fetchone()
+        if not row:
+            return None
+        tipo, alvo, prazo, descricao, criada_em, desde = row
+        desde = json.loads(desde)
+        tabela, coluna = {"itens": ("detections", "COUNT(*)"), "atividades": ("grupo_atividades", "COUNT(*)"),
+                          "entregas_kg": ("entregas", "COALESCE(SUM(peso_kg), 0)")}[tipo]
+        feito = 0
+        if tabela in self._tabelas_meta():
+            (feito,) = self._conn.execute(f"SELECT {coluna} FROM {tabela} WHERE grupo = ? AND id > ?",
+                                          (codigo, desde.get(tabela, 0))).fetchone()
+        feito = round(float(feito), 2)
+        return {"tipo": tipo, "nome": METAS[tipo], "alvo": alvo, "feito": feito, "prazo": prazo,
+                "descricao": descricao, "criada_em": criada_em,
+                "progresso": round(min(1.0, feito / alvo), 3), "cumprida": feito >= alvo}
+
     # ---------------------------------------------------------------- relatório (1 página)
     def relatorio(self, codigo: str) -> dict:
         from src.impact import compute_impact
@@ -219,5 +287,6 @@ class Grupos:
             "pre_pos": {"pre": media(pre), "pos": media(pos)},
             "participantes": participantes,
             "contaminacao": self.contaminacao(codigo),
+            "meta": self.meta(codigo),
             "impacto": compute_impact(self.db.totals_by_category(grupo=codigo)),
         }
