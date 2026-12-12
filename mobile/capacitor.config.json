@@ -1,0 +1,12 @@
+{
+  "appId": "br.verde.app",
+  "appName": "V.E.R.D.E.",
+  "webDir": "../web/out",
+  "server": {
+    "androidScheme": "http",
+    "cleartext": true
+  },
+  "android": {
+    "backgroundColor": "#16211B"
+  }
+}

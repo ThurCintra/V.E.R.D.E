@@ -1,6 +1,31 @@
 // Conversa com a API do V.E.R.D.E. (src/api.py). NEXT_PUBLIC_API_URL vazio = o mesmo endereço da página (app de
 // Windows); no site da Vercel, o endereço do servidor da API.
-const BASE = (process.env.NEXT_PUBLIC_API_URL ?? "").replace(/\/$/, "") + "/api";
+const PADRAO = (process.env.NEXT_PUBLIC_API_URL ?? "").replace(/\/$/, "");
+const CHAVE_SERVIDOR = "verde-servidor";
+
+/** O endereço do servidor da API. No app de Android (melhoria 10) a interface vai dentro do aplicativo, então a
+ *  pessoa pode escolher o servidor (o da escola, da prefeitura ou um computador da rede); guardado no aparelho. */
+export function servidor(): string {
+  try {
+    return (localStorage.getItem(CHAVE_SERVIDOR) ?? PADRAO).replace(/\/$/, "");
+  } catch {
+    return PADRAO;
+  }
+}
+
+export function definirServidor(url: string | null) {
+  try {
+    if (url && url.trim()) localStorage.setItem(CHAVE_SERVIDOR, url.trim().replace(/\/$/, ""));
+    else localStorage.removeItem(CHAVE_SERVIDOR);
+  } catch { /* sem localStorage */ }
+}
+
+/** Rodando dentro do app nativo (Capacitor)? */
+export function noAppNativo() {
+  return typeof window !== "undefined" && "Capacitor" in window;
+}
+
+const base = () => servidor() + "/api";
 
 export type Box = { x1: number; y1: number; x2: number; y2: number };
 export type Detection = {
@@ -93,7 +118,7 @@ export type Retrain = {
 };
 
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
-  const r = await fetch(BASE + path, init);
+  const r = await fetch(base() + path, init);
   if (!r.ok) {
     const detail = await r.json().then((b) => b.detail).catch(() => r.statusText);
     throw new Error(typeof detail === "string" ? detail : "Não foi possível falar com o V.E.R.D.E.");
@@ -102,7 +127,7 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export const api = {
-  url: (path: string) => BASE + path,
+  url: (path: string) => base() + path,
   config: () => call<Config>("/config"),
   health: () => call<{ model: string; detector: string; texture: string | null }>("/health"),
   ping: () => call("/ping", { method: "POST" }).catch(() => undefined),
@@ -140,7 +165,7 @@ export const api = {
   relatorioGrupo: (codigo: string, chave: string) =>
     call<RelatorioGrupo>(`/grupos/${encodeURIComponent(codigo)}/relatorio`, { headers: { "X-Chave-Grupo": chave } }),
   async arquivoGrupo(codigo: string, chave: string, kind: "csv" | "pdf") {
-    const r = await fetch(BASE + `/grupos/${encodeURIComponent(codigo)}/relatorio.${kind}`, { headers: { "X-Chave-Grupo": chave } });
+    const r = await fetch(base() + `/grupos/${encodeURIComponent(codigo)}/relatorio.${kind}`, { headers: { "X-Chave-Grupo": chave } });
     if (!r.ok) throw new Error("Não consegui gerar o arquivo. Confira a chave do grupo.");
     return r.blob();
   },
