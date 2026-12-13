@@ -16,6 +16,7 @@ KNOWN = {
     "yolov8n-cls.pt": 4_000_000,
     "yolov8s-cls.pt": 10_000_000,
     "yolo11s-cls.pt": 10_000_000,
+    "yolo11m-cls.pt": 15_000_000,
     "yolov8s-worldv2.pt": 20_000_000,
     "yoloe-11s-seg.pt": 20_000_000,
 }

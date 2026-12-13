@@ -165,9 +165,14 @@ def run(
     complete: bool = False,
     device: str | int | None = None,
     reference: Path | None = None,
+    name: str = RUN_NAME,
+    **train_args,
 ) -> dict:
     """``device``: None usa a GPU se houver (Kaggle, Colab), senão a CPU. ``reference``: o modelo com que o novo é
-    comparado (padrão: o que está em uso neste computador)."""
+    comparado (padrão: o que está em uso neste computador). ``name``: a pasta do treino em ``runs/``, onde ficam os
+    checkpoints (``resume`` continua dela, mesmo que a pasta das fotos tenha sumido, como num Colab que desconectou).
+    ``train_args``: outros ajustes do treino da Ultralytics, que valem sobre os daqui (ex.: ``time=3`` para caber em 3
+    horas, ``flipud=0.5``, ``lr0=0.0002``)."""
     if device is None:
         import torch
 
@@ -187,19 +192,29 @@ def run(
         sources.append(realwaste)
     train_items, holdout = split_holdout(CorrectionStore().items())
 
-    last = paths.ROOT / "runs" / RUN_NAME / "weights" / "last.pt"
+    last = paths.ROOT / "runs" / name / "weights" / "last.pt"
+    output = WORK_DIR.parent / "candidato_grande.pt"
     if resume and last.is_file():
+        import torch
         from ultralytics import YOLO
 
-        model = YOLO(str(last))
-        model.train(resume=True)
-        candidate = Path(model.trainer.best if Path(model.trainer.best).is_file() else last)
+        build_dataset(WORK_DIR, sources, train_items, holdout)  # o checkpoint aponta para esta pasta
+        best = last.with_name("best.pt")
+        ckpt = torch.load(last, map_location="cpu", weights_only=False)
+        # época -1: o treino já terminou; a última época salva: só faltou fechar (nada mais a treinar)
+        if 0 <= ckpt.get("epoch", -1) < (ckpt.get("train_args") or {}).get("epochs", 0) - 1:
+            model = YOLO(str(last))
+            model.train(resume=True)
+            best = Path(model.trainer.best)
+        output.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(best if best.is_file() else last, output)
+        candidate = output
     else:
         work = build_dataset(WORK_DIR, sources, train_items, holdout)
-        candidate = train_classifier(
-            work, base, epochs=epochs, imgsz=224, batch=batch, device=device, output=WORK_DIR.parent / "candidato_grande.pt",
-            name=RUN_NAME, optimizer="AdamW", lr0=0.001, cos_lr=True, patience=patience, dropout=0.1, fraction=fraction,
-        )
+        options = {"optimizer": "AdamW", "lr0": 0.001, "cos_lr": True, "patience": patience, "dropout": 0.1,
+                   "fraction": fraction, **train_args}
+        candidate = train_classifier(work, base, epochs=epochs, imgsz=224, batch=batch, device=device, output=output,
+                                     name=name, **options)
 
     tests = {"TrashNet": labeled_images(trashnet / "test")}
     if complete:
@@ -227,6 +242,8 @@ def run(
         "message": message,
         "candidate": str(candidate),
         "base": Path(base).name,
+        "run": name,
+        "train_args": {k: v for k, v in train_args.items() if isinstance(v, (int, float, str, bool))},
         "epochs": epochs,
         "fraction": fraction,
         "datasets": [s.name for s in sources],
