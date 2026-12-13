@@ -522,10 +522,11 @@ Os relatórios (JSON e matrizes de confusão em PNG) vão para `reports/`. Rode 
 
 ## Treinando para resíduos
 
-**Detector, sem gastar nada nem usar o seu PC:** abra `notebooks/treinar_no_colab.ipynb` no Google Colab
+**Sem gastar nada nem usar o seu PC:** abra `notebooks/treinar_no_colab.ipynb` no Google Colab
 (colab.research.google.com → Arquivo → Fazer upload de notebook), escolha a GPU T4 gratuita e execute as células
-em ordem. Ele treina com o TACO, salva o progresso no seu Google Drive e, ao final, baixa o
-`waste_detector.pt`. Coloque esse arquivo em `models/` e o sistema passa a usá-lo sozinho.
+em ordem. Ele faz o treino completo do classificador de material (o mesmo de `python -m src.big_train --completo`,
+em cerca de 1 hora), compara com o modelo em uso, salva tudo no seu Google Drive e baixa o `material_cls.pt` novo.
+Opcionalmente, treina também o detector com o TACO (`waste_detector.pt`, que vai em `models/`).
 
 Pela linha de comando (precisa de GPU para o detector):
 
