@@ -50,7 +50,7 @@ src/
   impact.py              CO2 evitado, energia economizada e água poupada
   report.py              exportação CSV e PDF
   api.py                 API REST (FastAPI)
-web/                     interface em Next.js (Analisar, Meu impacto, Ensinar); `npm run build` gera web/out
+web/                     interface em Next.js (Separar, Onde jogar?, Impacto, Ensinar e mais); `npm run build` gera web/out
 models/material_cls.pt   classificador de material já treinado (vem no repositório)
 models/verde_yoloe_openvino_model/  o detector YOLOE exportado para OpenVINO (vem no repositório)
 notebooks/               treino do detector no Google Colab (GPU grátis)
@@ -74,7 +74,7 @@ Para quem só quer usar, sem instalar Python nem abrir o terminal:
 Na mesma Release há o `VERDE-portatil.zip`, a versão sem instalação: extraia e abra o `VERDE.exe`.
 
 O pacote já traz o detector com o vocabulário de resíduos (`verde_yoloworld.pt`), o `yolov8s.pt` e o
-classificador de material, então funciona sem internet. A webcam do computador funciona em **Câmera contínua**.
+classificador de material, então funciona sem internet. A webcam do computador funciona em **Usar a câmera**.
 Os dados do usuário (histórico, correções, configurações) ficam em `%LOCALAPPDATA%\VERDE` e sobrevivem a uma
 atualização ou desinstalação; o `verde.log` dessa pasta mostra o que o programa fez. Uma `GEMINI_API_KEY` pode ir
 num arquivo `.env` nessa pasta.
@@ -124,14 +124,14 @@ A interface é um site estático em Next.js (`web/`), e toda a inteligência fic
 
 No modo site público (várias pessoas no mesmo servidor), o re-treino e os casos duvidosos ficam desligados (eles
 mudariam o sistema de todos, ou guardariam fotos dos visitantes), as correções valem só para a foto na tela (e vão
-para o Hugging Face se o visitante doar) e o **Meu impacto** soma os registros de todos os visitantes.
+para o Hugging Face se o visitante doar) e o **Impacto** soma os registros de todos os visitantes.
 ### Aprendendo com os visitantes (semiautomático, Hugging Face)
 
 O site pode aprender com as correções de quem o usa, com você aprovando cada modelo novo (`src/community.py`):
 
-1. **Doação com consentimento:** quem marca *Doar o que eu corrigir* manda, a cada correção, só o recorte do objeto
-   (sem a foto inteira e sem metadados) e o que o modelo tinha achado, para um dataset **privado** do Hugging Face.
-   No máximo 30 por visitante, por sessão.
+1. **Doação com consentimento:** quem marca *Doar as correções desta foto* manda, a cada correção, só o recorte do
+   objeto (sem a foto inteira e sem metadados) e o que o modelo tinha achado, para um dataset **privado** do Hugging
+   Face. No máximo 30 por visitante, por sessão.
 2. **Toda segunda-feira** o workflow *Treinar com as correções do site* fica só com as correções confiáveis (as
    confirmações, as que escolhem a 2ª opção do modelo, ou as que 2 visitantes diferentes repetiram para o mesmo tipo
    de objeto), re-treina o classificador e mostra no resumo da execução o acerto antes e depois. O candidato vai para
@@ -348,13 +348,13 @@ visto como papel (caixas de remédio, máscaras) e vidro transparente visto como
 - **Modo normal × 1 objeto:** nas fotos de um objeto só, quando o detector acha algo, ele costuma escolher uma parte
   (o rótulo, a tampa) ou um objeto do fundo, e a textura do recorte acerta menos que a da foto inteira. Com o
   detector do TACO isso acontece mais (ele acha lixo em quase toda foto): o modo normal perdeu 6 pontos no TrashBox,
-  em troca de acertar 3 vezes mais nas cenas com vários resíduos. Com um resíduo por foto, ligue **Só um objeto por
-  foto** (o site sugere isso quando acha um item só).
+  em troca de acertar 3 vezes mais nas cenas com vários resíduos. Com um resíduo por foto, o site passa sozinho para o
+  modo de 1 objeto quando acha um resíduo só, ocupando 20% da foto ou mais; na API, `single_item=true` força esse modo.
 - **Limite da foto inteira:** no modo de 1 objeto e no plano B, a foto inteira decide quando a certeza **na
   categoria** passa de 50%. Antes contava a certeza da classe com 60%: papelão 45% + papel 40% (Papel com 85%) caía
   no detector, que sozinho acerta 1 em cada 3. A troca valeu 1,6 ponto no modo de 1 objeto, medida na validação.
-- O YOLO-World (o padrão) não está na tabela: o ambiente onde ela foi feita não alcança os pesos do CLIP. O YOLOE é
-  da mesma família.
+- O YOLO-World (o padrão antigo do aplicativo) não está na tabela: o ambiente onde ela foi feita não alcança os
+  pesos do CLIP. O YOLOE é da mesma família.
 
 O classificador incluído é o `yolo11s-cls` (pré-treinado no ImageNet), treinado em CPU em três etapas:
 
@@ -413,8 +413,8 @@ Como o atual foi escolhido (tudo na validação; o teste só no fim):
   na validação do TrashNet + TrashBox e perdeu 1,1 nas cenas; ficou a frequência.
 
 Limite conhecido: nas cenas, o sistema acha cerca de 1 em cada 3 resíduos (bitucas e pedaços pequenos escapam) e
-ainda confunde vidro e rejeito com plástico. Para fotos com um resíduo só, **Só um objeto por foto** continua sendo o
-modo que mais acerta.
+ainda confunde vidro e rejeito com plástico. Para fotos com um resíduo só, o modo de 1 objeto por foto continua sendo o
+que mais acerta.
 
 ### Dicas de captura (o que mais melhora o resultado de graça)
 
@@ -453,11 +453,10 @@ bem iluminado e ocupando boa parte da foto continua sendo o que mais acerta.
 
 ## Corrigindo os erros e re-treinando
 
-1. Nas abas **Análise de Imagem/Vídeo** e **Monitoramento ao Vivo** (câmera do navegador), abra **O sistema errou?
-   Corrija aqui**. Para cada objeto, escolha a categoria certa (ou **Não é resíduo**) e clique em **Salvar**, ou em
-   **Certo** se ele acertou. **Salvar todas** grava tudo de uma vez: confira antes, porque o que você não mudar conta
-   como certo.
-2. Na aba **Correções e Treino**, com pelo menos 5 exemplos, clique em **Treinar com minhas correções**.
+1. Em **Separar**, cada objeto da foto vira um cartão na coluna da lixeira escolhida. Se algum estiver no lugar
+   errado, arraste o cartão para a lixeira certa (ou para **Não é resíduo**) ou escolha a lixeira no menu do cartão.
+   Cada mudança entre as 5 lixeiras e **Não é resíduo** fica guardada como uma correção.
+2. Em **Ensinar**, com pelo menos 5 exemplos, clique em **Treinar agora**.
 
 O treino ajusta o classificador em uso com fotos de referência + as suas correções (cada uma conta 5 vezes) e
 congela as camadas de base da rede, para ele aprender sem esquecer o resto. As fotos de referência são uma amostra
@@ -502,7 +501,8 @@ separa as que interessam: toda imagem em que ficou em dúvida (detecção com me
 incerto, ou nada reconhecido no modo lixeira) é guardada em `storage/review/`, com as caixas sugeridas no formato
 YOLO. Até 1.000 casos, no máximo um a cada 2 segundos de vídeo.
 
-1. Baixe os casos: **Baixar casos duvidosos** em *Ensinar o sistema*, ou `GET /review/export` na API.
+1. Baixe os casos: em **Ensinar**, abra *Detalhes técnicos* e clique em **baixar (.zip)**, ou use
+   `GET /review/export` na API.
 2. Corrija as caixas e categorias num rotulador gratuito: Roboflow (plano gratuito), CVAT ou Label Studio,
    importando a pasta no formato **YOLO** (as classes estão em `classes.txt`).
 3. Exporte em YOLOv8 e treine: `python -m src.train yaml --data <pasta>/data.yaml` (no Colab, se não tiver GPU).
@@ -596,18 +596,30 @@ Servem para acompanhar tendências, não como medição. Ajuste `FACTORS` e `COC
 
 ## Interface
 
-Menu no topo com três páginas, pensado para quem nunca usou o sistema. **Não há nada para configurar**: o motor
-usa sempre os ajustes que mais acertaram nos testes, decide sozinho se a foto é de um objeto ou de vários e confere
-de novo, com calma, os itens em que ficou em dúvida (Deep Scan).
+Um menu com oito páginas (na lateral no computador, embaixo no celular), pensado para quem nunca usou o sistema.
+**Não há nada para configurar**: o motor usa sempre os ajustes que mais acertaram nos testes, decide sozinho se a
+foto é de um objeto ou de vários e confere de novo, com calma, os itens em que ficou em dúvida (Deep Scan). O menu
+também tem letra maior ou menor e alto contraste.
 
-- **Analisar**: envie uma foto ou vídeo, tire uma foto com a câmera, ou deixe uma câmera analisando sem parar.
-  Primeiro vem a resposta, "Onde jogar" (um cartão por lixeira, com a cor dela), e o botão **Registrar no meu
-  impacto**. Embaixo, a lista dos itens, cada um com a certeza e um botão **Corrigir**: a correção fica guardada e
-  ensina o sistema. Há uma foto de exemplo para experimentar sem ter nada à mão.
-- **Meu impacto**: CO₂, energia e água poupados, com comparações do dia a dia (km sem carro, dias de energia
-  de uma casa, banhos), gráficos por dia e por lixeira, e relatório em PDF ou planilha CSV.
-- **Ensinar o sistema**: quantos exemplos você já corrigiu e o botão de re-treino. Em *Para quem quer ir além*, os
-  casos duvidosos para baixar e os modelos em uso.
+- **Separar**: escolha ou arraste uma foto, ou use a câmera; *ver um exemplo* analisa uma foto pronta. O resultado
+  vem como uma triagem: uma coluna por lixeira, com a cor dela, e um cartão por objeto, com a certeza e as dicas de
+  descarte. Para corrigir, arraste o cartão ou use o menu dele (veja *Corrigindo os erros e re-treinando*).
+  **Ouvir o resultado** lê tudo em voz alta e **Registrar** soma os itens no impacto. O *Modo grupo* deixa um
+  aparelho para a turma ou a equipe, com letra grande.
+- **Onde jogar?**: busca pelo nome do item, sem foto e sem internet.
+- **Onde entregar**: ecopontos, PEVs e coletores de pilha, eletrônico, lâmpada e óleo, com os pontos do
+  OpenStreetMap.
+- **Impacto**: CO₂, energia e água poupados, com comparações do dia a dia (km sem carro, dias de energia de uma
+  casa, banhos), gráficos por dia e por lixeira, e relatório em PDF ou planilha CSV.
+- **Atividades**: atividades para a escola (sem internet e no projetor), treinamento de equipes de limpeza e
+  etiquetas para as lixeiras.
+- **Turma**: turmas, andares e setores, sem login nem e-mail, com o relatório do grupo.
+- **Ensinar**: quantos exemplos você já corrigiu e o botão **Treinar agora**. Em *Detalhes técnicos*, os modelos em
+  uso e os casos duvidosos para baixar.
+- **Como funciona**: como o impacto é calculado, quanto o sistema acerta e onde erra.
+
+Fora do menu: `/painel` (painel público por bairro e dados abertos), `/modelo` (o modelo em uso e o acerto medido),
+`/pesquisa` e `/privacidade`.
 
 O visual (cores e temas claro e escuro) está em `web/app/globals.css`; cada página fica em `web/app/`.
 
