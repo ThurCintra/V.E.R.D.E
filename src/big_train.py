@@ -23,7 +23,8 @@ guardado (botão **Voltar ao modelo anterior** no dashboard).
 **Modo completo** (``--completo``): junta todas as fontes num modelo só, o ``yolo11s-cls``: TrashNet + TrashBox (o
 dataset combinado de ``python -m src.train material``, sem fotos repetidas entre treino e teste), RealWaste,
 recortes reais do TACO (``prepare_taco_crops``) e as suas correções. É medido nos quatro testes (TrashNet, TrashBox,
-RealWaste e recortes de teste do TACO) e comparado também com o modelo que vem no repositório.
+RealWaste e recortes de teste do TACO) e comparado também com o modelo que vem no repositório. ``--peso-taco 3`` faz
+cada recorte de treino do TACO contar 3 vezes (ele é o teste mais difícil: objetos reais, sujos, no chão).
 
 O treino fica em ``runs/treino_grande/`` (``results.csv`` mostra a acurácia de cada época).
 """
@@ -122,13 +123,19 @@ def prepare_realwaste(
     return out_dir
 
 
-def build_dataset(work: Path, sources: list[Path], train_items: list, holdout: list) -> Path:
-    """Junta os datasets (hard links, sem ocupar espaço) e as correções numa pasta no formato do ``yolo classify``."""
+def build_dataset(work: Path, sources: list[Path], train_items: list, holdout: list,
+                  repeats: dict[str, int] | None = None) -> Path:
+    """Junta os datasets (hard links, sem ocupar espaço) e as correções numa pasta no formato do ``yolo classify``.
+    ``repeats``: quantas vezes cada foto de treino de uma fonte conta (pelo nome da pasta, ex.: ``{"taco_recortes": 3}``);
+    a validação não muda, para a escolha do melhor checkpoint continuar justa."""
     shutil.rmtree(work, ignore_errors=True)
     for source in sources:
         for split in ("train", "val"):
+            copies = max(1, (repeats or {}).get(source.name, 1)) if split == "train" else 1
             for img, cls in labeled_images(source / split):
                 _link(img, work / split / cls / f"{source.name}_{img.name}")
+                for k in range(1, copies):
+                    _link(img, work / split / cls / f"{source.name}_r{k}_{img.name}")
     for img, cls in train_items:
         for k in range(REPEAT):
             _link(img, work / "train" / cls / f"correcao_{k}_{img.name}")
@@ -166,10 +173,14 @@ def run(
     device: str | int | None = None,
     reference: Path | None = None,
     name: str = RUN_NAME,
+    taco_repeat: int = 1,
+    compare_with: dict[str, Path] | None = None,
     **train_args,
 ) -> dict:
     """``device``: None usa a GPU se houver (Kaggle, Colab), senão a CPU. ``reference``: o modelo com que o novo é
-    comparado (padrão: o que está em uso neste computador). ``name``: a pasta do treino em ``runs/``, onde ficam os
+    comparado (padrão: o que está em uso neste computador). ``taco_repeat``: no modo completo, quantas vezes cada
+    recorte de treino do TACO conta. ``compare_with``: outros modelos medidos só para mostrar, sem entrar na decisão
+    (ex.: ``{"em_uso": Path(...)}``). ``name``: a pasta do treino em ``runs/``, onde ficam os
     checkpoints (``resume`` continua dela, mesmo que a pasta das fotos tenha sumido, como num Colab que desconectou).
     ``train_args``: outros ajustes do treino da Ultralytics, que valem sobre os daqui (ex.: ``time=3`` para caber em 3
     horas, ``flipud=0.5``, ``lr0=0.0002``)."""
@@ -191,6 +202,7 @@ def run(
     if realwaste:
         sources.append(realwaste)
     train_items, holdout = split_holdout(CorrectionStore().items())
+    repeats = {TACO_CROPS_DIR.name: taco_repeat} if complete and taco_repeat > 1 else None
 
     last = paths.ROOT / "runs" / name / "weights" / "last.pt"
     output = WORK_DIR.parent / "candidato_grande.pt"
@@ -198,7 +210,7 @@ def run(
         import torch
         from ultralytics import YOLO
 
-        build_dataset(WORK_DIR, sources, train_items, holdout)  # o checkpoint aponta para esta pasta
+        build_dataset(WORK_DIR, sources, train_items, holdout, repeats)  # o checkpoint aponta para esta pasta
         best = last.with_name("best.pt")
         ckpt = torch.load(last, map_location="cpu", weights_only=False)
         # época -1: o treino já terminou; a última época salva: só faltou fechar (nada mais a treinar)
@@ -210,7 +222,7 @@ def run(
         shutil.copyfile(best if best.is_file() else last, output)
         candidate = output
     else:
-        work = build_dataset(WORK_DIR, sources, train_items, holdout)
+        work = build_dataset(WORK_DIR, sources, train_items, holdout, repeats)
         options = {"optimizer": "AdamW", "lr0": 0.001, "cos_lr": True, "patience": patience, "dropout": 0.1,
                    "fraction": fraction, **train_args}
         candidate = train_classifier(work, base, epochs=epochs, imgsz=224, batch=batch, device=device, output=output,
@@ -225,8 +237,9 @@ def run(
         tests["TACO"] = labeled_images(TACO_CROPS_TEST_DIR / "test")
     tests["correções"] = holdout
     current = Path(reference) if reference else paths.active_material_model()
-    others = {"repositorio": paths.MATERIAL_MODEL} if current != paths.MATERIAL_MODEL else None
-    accepted, message, scores = compare(current, candidate, tests, others)
+    others = {"repositorio": paths.MATERIAL_MODEL} if current != paths.MATERIAL_MODEL else {}
+    others.update({k: Path(p) for k, p in (compare_with or {}).items() if Path(p) != current})
+    accepted, message, scores = compare(current, candidate, tests, others or None)
     if accepted and swap:
         paths.USER_MATERIAL_MODEL.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(current, previous_model_path())
@@ -246,6 +259,7 @@ def run(
         "train_args": {k: v for k, v in train_args.items() if isinstance(v, (int, float, str, bool))},
         "epochs": epochs,
         "fraction": fraction,
+        "taco_repeat": taco_repeat if repeats else 1,
         "datasets": [s.name for s in sources],
         "corrections_used": len(train_items),
         "corrections_holdout": len(holdout),
@@ -273,12 +287,14 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--sem-trocar", action="store_true", help="só mede: não troca o modelo em uso")
     parser.add_argument("--completo", action="store_true",
                         help="todas as fontes (TrashNet + TrashBox, RealWaste, TACO, correções) no yolo11s-cls")
+    parser.add_argument("--peso-taco", type=int, default=1,
+                        help="no modo completo, quantas vezes cada recorte de treino do TACO conta")
     args = parser.parse_args(argv)
     if args.completo and args.base == parser.get_default("base"):
         args.base = str(paths.MODELS_DIR / "yolo11s-cls.pt")
 
     result = run(args.epocas, args.base, args.batch, args.paciencia, args.fracao, not args.sem_realwaste,
-                 args.continuar, not args.sem_trocar, args.completo)
+                 args.continuar, not args.sem_trocar, args.completo, taco_repeat=args.peso_taco)
     for name, s in result["scores"].items():
         repo = f"   (repositório {s['repositorio']:.1%})" if "repositorio" in s else ""
         print(f"{name:10} atual {s['atual']:.1%}  →  novo {s['novo']:.1%}{repo}")

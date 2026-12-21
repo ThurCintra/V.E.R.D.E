@@ -58,3 +58,19 @@ def test_so_troca_se_melhorar_na_media_sem_cair_em_nenhum(monkeypatch):
     accuracy[("new", "t")] = 0.90  # caiu 5 pontos no TrashNet: recusa, mesmo melhorando muito no RealWaste
     accepted, message, _ = big_train.compare("old", "new", tests)
     assert not accepted and "TrashNet" in message
+
+
+def test_peso_conta_so_as_fotos_de_treino_da_fonte(tmp_path):
+    for source in ("trashnet", "taco_recortes"):
+        for split in ("train", "val"):
+            d = tmp_path / source / split / "plastic"
+            d.mkdir(parents=True)
+            cv2.imwrite(str(d / f"{source}_{split}.jpg"), np.full((8, 8, 3), 128, np.uint8))
+
+    work = big_train.build_dataset(tmp_path / "work", [tmp_path / "trashnet", tmp_path / "taco_recortes"], [], [],
+                                   {"taco_recortes": 3})
+
+    train = sorted(p.name for p in (work / "train" / "plastic").iterdir())
+    assert sum(n.startswith("taco_recortes_") for n in train) == 3
+    assert sum(n.startswith("trashnet_") for n in train) == 1
+    assert len(list((work / "val" / "plastic").iterdir())) == 2  # a validação não muda
