@@ -1,12 +1,13 @@
 """Estágio 2: especialista em textura. Olha o recorte de cada objeto e dá a probabilidade de cada material.
 
-Dois especialistas possíveis, escolhidos por ``load_texture_expert``:
+Três especialistas possíveis, nesta ordem, escolhidos por ``load_texture_expert``:
 
 - **Hugging Face** (``WASTE_HF_MODEL``, ex.: um ViT ajustado no TrashNet): carregado com
   ``AutoModelForImageClassification``. Os rótulos do modelo (plastic, glass, cardboard…) viram categorias.
+- **Top** (``models/material_top/``, ``src/material_top.py``): o DINOv2 treinado no Colab com TrashNet, TrashBox,
+  RealWaste e TACO. É o que mais acerta, e é usado sempre que estiver instalado.
 - **Local** (``models/material_cls.pt``, ou o re-treinado com as suas correções): o YOLOv8-cls treinado no
-  TrashNet que vem no repositório. É o fallback automático se o Hugging Face estiver fora do ar, sem internet,
-  ou se o modelo pedido não existir.
+  TrashNet que vem no repositório. É o fallback automático se os outros não existirem ou falharem.
 
 ``ensemble`` junta o voto de forma (detector) com o de textura: 40% forma, 60% textura.
 """
@@ -17,6 +18,7 @@ import logging
 import os
 import threading
 from dataclasses import dataclass
+from pathlib import Path
 
 import numpy as np
 
@@ -135,9 +137,18 @@ class HFTextureExpert:
         return out
 
 
+def open_texture_expert(path, device: str = "cpu"):
+    """O especialista guardado em ``path``: uma pasta é o classificador top; um arquivo ``.pt``, o do YOLO."""
+    if Path(path).is_dir():
+        from src.material_top import TopTextureExpert
+
+        return TopTextureExpert(path)
+    return LocalTextureExpert(path, device)
+
+
 def load_texture_expert(device: str = "cpu"):
-    """O modelo do Hugging Face em ``WASTE_HF_MODEL``, se definido e acessível; senão (o padrão) o modelo local.
-    Devolve None se nenhum existir.
+    """O modelo do Hugging Face em ``WASTE_HF_MODEL``, se definido e acessível; senão (o padrão) o classificador top,
+    se estiver instalado; senão o modelo local. Devolve None se nenhum existir.
 
     Sem ``WASTE_HF_MODEL``, nem tenta: abrir o sistema não depende de internet (e não espera por ela)."""
     model_id = os.environ.get("WASTE_HF_MODEL", "").strip()
@@ -146,6 +157,14 @@ def load_texture_expert(device: str = "cpu"):
             return HFTextureExpert(model_id, device)
         except Exception as err:  # sem internet, modelo inexistente, rótulos estranhos…
             log.warning("Especialista do Hugging Face (%s) indisponível, usando o local: %s", model_id, err)
+    try:
+        from src import material_top
+
+        folder = material_top.prepare()
+        if folder is not None:
+            return material_top.TopTextureExpert(folder)
+    except Exception as err:  # sem OpenVINO, arquivo corrompido…
+        log.warning("Classificador top indisponível, usando o local: %s", err)
     if paths.active_material_model().is_file():
         return LocalTextureExpert(device=device)
     return None

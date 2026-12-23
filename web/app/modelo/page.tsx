@@ -1,13 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import modelo from "@/public/modelo.json";
+import dados from "@/public/modelo.json";
 import { api, type Candidato, type TaxasCorrecao } from "@/lib/api";
 import { CATEGORIAS, br, categoria } from "@/lib/categorias";
 import { Selo } from "@/components/Lixeira";
 
 // web/public/modelo.json é gerado por scripts/exportar_modelo_web.py a partir de reports/ (números medidos).
-type Medicao = (typeof modelo.medicoes)[number];
+type Medicao = (typeof dados.medicoes)[number];
 const pct = (v: number) => `${br(v * 100, 0)}%`;
 const REJEITO = "Orgânico/Rejeito";
 
@@ -58,7 +58,9 @@ export default function Modelo() {
     api.candidatos().then(setCandidatos).catch(() => undefined);
   }, []);
   useEffect(() => { api.health().then((h) => setAtivo(`${h.model}${h.texture ? ` + ${h.texture}` : ""}`)).catch(() => undefined); }, []);
-  const m = modelo.medicoes[aberta];
+  // Os números são os do classificador que este servidor usa: o top, se estiver instalado, ou o do repositório
+  const modelo = { ...dados, ...(ativo?.includes(dados.top.classificador) ? dados.top : {}) };
+  const m = modelo.medicoes[aberta] ?? modelo.medicoes[0];
   const e = erros(m);
 
   return (
@@ -103,8 +105,8 @@ export default function Modelo() {
         </p>
       )}
       <p className="muted small">
-        Só o classificador de material, em recortes de um objeto: TrashNet {pct(modelo.recortes.TrashNet)}, TrashBox{" "}
-        {pct(modelo.recortes.TrashBox)}, TACO {pct(modelo.recortes.TACO)}.
+        Só o classificador de material, em recortes de um objeto: TrashNet {pct(modelo.recortes.TrashNet)},{" "}
+        {modelo.recortes.TrashBox !== null && <>TrashBox {pct(modelo.recortes.TrashBox)}, </>}TACO {pct(modelo.recortes.TACO)}.
       </p>
 
       <h2 className="subtitulo">Correções de quem usa</h2>

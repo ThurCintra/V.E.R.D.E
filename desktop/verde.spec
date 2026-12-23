@@ -9,7 +9,7 @@
 #     python -c "from src.open_vocab import build_vocabulary_model; build_vocabulary_model('yolo-world')"
 from pathlib import Path
 
-from PyInstaller.utils.hooks import collect_data_files, collect_submodules, copy_metadata
+from PyInstaller.utils.hooks import collect_data_files, collect_dynamic_libs, collect_submodules, copy_metadata
 
 ROOT = Path(SPECPATH).resolve().parent
 
@@ -25,6 +25,10 @@ datas = [
 datas += [(str(p), "models") for p in (ROOT / "models").glob("*.pt")
           if p.name not in SKIP_MODELS and not p.name.endswith("-cls.pt")]
 
+# O classificador top (src/material_top.py), já convertido, se estiver instalado em models/ na hora de gerar
+datas += [(str(ROOT / "models" / "material_top" / f), "models/material_top") for f in ("base.xml", "base.bin", "cabeca.npz")
+          if (ROOT / "models" / "material_top" / f).is_file()]
+datas += collect_data_files("openvino")
 datas += collect_data_files("ultralytics")  # cfg/*.yaml dos modelos e do rastreador
 datas += collect_data_files("trackers")
 datas += collect_data_files("fpdf")  # fontes do relatório em PDF
@@ -47,6 +51,7 @@ import torchvision  # noqa: E402
 
 binaries = [(str(p), "torchvision") for p in Path(torchvision.__file__).parent.iterdir()
             if p.suffix in (".so", ".pyd", ".dll")]
+binaries += collect_dynamic_libs("openvino")  # os plugins (CPU, leitor de IR) são carregados pelo nome, sem import
 
 # Todos os módulos de src/ pelo nome do arquivo (collect_submodules não acha o pacote src durante o build), para o
 # PyInstaller seguir também as dependências deles

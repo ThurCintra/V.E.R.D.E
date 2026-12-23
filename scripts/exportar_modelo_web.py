@@ -41,6 +41,30 @@ def _historico(path: str = "models/material_cls.pt", n: int = 10) -> list[dict]:
     return [{"data": d, "mudanca": s} for d, s in (line.split("\t", 1) for line in out.splitlines() if "\t" in line)]
 
 
+def _medicao(conjunto: str, modo: str, r: dict) -> dict:
+    """Uma medição no formato da página, a partir de ``src.evaluate.metrics``."""
+    return {"conjunto": conjunto, "modo": modo, "fotos": r["n"], "acerto": r["accuracy"],
+            "por_lixeira": {c: v["recall"] for c, v in r["per_class"].items()}, "labels": r["labels"],
+            "previstos": r["predicted_labels"], "confusao": r["confusion_matrix"]}
+
+
+def resumo_top() -> dict:
+    """O mesmo resumo para o classificador top. A página mostra este quando o servidor está usando ele. Os números são
+    de ``reports/material_top.json``; o TrashBox não foi medido com ele neste projeto (fica ``None``)."""
+    t = _load("material_top.json")
+    cenas = t["cenas"]
+    return {
+        "classificador": "material_top",
+        "medicoes": [_medicao(CONJUNTOS["test_trashnet"], nome, t["sistema"][modo]) for modo, nome in MODOS.items()],
+        "recortes": {"TrashNet": t["recortes"]["TrashNet"]["accuracy"], "TrashBox": None,
+                     "TACO": t["recortes"]["TACO"]["accuracy"]},
+        "cenas_taco": {"fotos": cenas["images"], "objetos": cenas["objects"], "achados": cenas["found"],
+                       "acerto_dos_achados": cenas["category_accuracy"]},
+        "como_separado": "Fotos de teste separadas antes do treino e nunca usadas nele: 379 do TrashNet e 300 cenas do "
+                         "TACO (640 objetos).",
+    }
+
+
 def resumo() -> dict:
     modos = _load("sistema_modos.json")
     sistema = []
@@ -71,6 +95,7 @@ def resumo() -> dict:
             "300 cenas do TACO (640 objetos)."
         ),
         "historico": _historico(),
+        "top": resumo_top(),
     }
 
 

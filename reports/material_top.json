@@ -1,0 +1,478 @@
+{
+  "model": "material_top",
+  "base_id": "a9f1af75831e4833",
+  "medido_em": "2026-12-22",
+  "recortes": {
+    "TrashNet": {
+      "accuracy": 0.971,
+      "macro_f1": 0.9511,
+      "n": 379,
+      "per_class": {
+        "Plástico": {
+          "precision": 1.0,
+          "recall": 0.9444,
+          "f1": 0.9714,
+          "support": 72
+        },
+        "Papel": {
+          "precision": 0.9932,
+          "recall": 0.9732,
+          "f1": 0.9831,
+          "support": 149
+        },
+        "Metal": {
+          "precision": 0.9683,
+          "recall": 0.9839,
+          "f1": 0.976,
+          "support": 62
+        },
+        "Vidro": {
+          "precision": 0.9615,
+          "recall": 1.0,
+          "f1": 0.9804,
+          "support": 75
+        },
+        "Orgânico/Rejeito": {
+          "precision": 0.7917,
+          "recall": 0.9048,
+          "f1": 0.8444,
+          "support": 21
+        }
+      },
+      "labels": [
+        "Plástico",
+        "Papel",
+        "Metal",
+        "Vidro",
+        "Orgânico/Rejeito"
+      ],
+      "predicted_labels": [
+        "Plástico",
+        "Papel",
+        "Metal",
+        "Vidro",
+        "Orgânico/Rejeito"
+      ],
+      "confusion_matrix": [
+        [
+          68,
+          0,
+          0,
+          2,
+          2
+        ],
+        [
+          0,
+          145,
+          2,
+          0,
+          2
+        ],
+        [
+          0,
+          0,
+          61,
+          0,
+          1
+        ],
+        [
+          0,
+          0,
+          0,
+          75,
+          0
+        ],
+        [
+          0,
+          1,
+          0,
+          1,
+          19
+        ]
+      ]
+    },
+    "TACO": {
+      "accuracy": 0.8406,
+      "macro_f1": 0.7906,
+      "n": 640,
+      "per_class": {
+        "Plástico": {
+          "precision": 0.8628,
+          "recall": 0.9129,
+          "f1": 0.8872,
+          "support": 379
+        },
+        "Papel": {
+          "precision": 0.7969,
+          "recall": 0.6623,
+          "f1": 0.7234,
+          "support": 77
+        },
+        "Metal": {
+          "precision": 0.8539,
+          "recall": 0.7917,
+          "f1": 0.8216,
+          "support": 96
+        },
+        "Vidro": {
+          "precision": 0.8056,
+          "recall": 0.8529,
+          "f1": 0.8286,
+          "support": 34
+        },
+        "Orgânico/Rejeito": {
+          "precision": 0.72,
+          "recall": 0.6667,
+          "f1": 0.6923,
+          "support": 54
+        }
+      },
+      "labels": [
+        "Plástico",
+        "Papel",
+        "Metal",
+        "Vidro",
+        "Orgânico/Rejeito"
+      ],
+      "predicted_labels": [
+        "Plástico",
+        "Papel",
+        "Metal",
+        "Vidro",
+        "Orgânico/Rejeito"
+      ],
+      "confusion_matrix": [
+        [
+          346,
+          11,
+          9,
+          3,
+          10
+        ],
+        [
+          23,
+          51,
+          2,
+          0,
+          1
+        ],
+        [
+          14,
+          0,
+          76,
+          3,
+          3
+        ],
+        [
+          4,
+          1,
+          0,
+          29,
+          0
+        ],
+        [
+          14,
+          1,
+          2,
+          1,
+          36
+        ]
+      ]
+    }
+  },
+  "sistema": {
+    "lixeira": {
+      "accuracy": 0.9551,
+      "macro_f1": 0.9393,
+      "n": 379,
+      "per_class": {
+        "Plástico": {
+          "precision": 1.0,
+          "recall": 0.9306,
+          "f1": 0.964,
+          "support": 72
+        },
+        "Papel": {
+          "precision": 0.9931,
+          "recall": 0.9664,
+          "f1": 0.9796,
+          "support": 149
+        },
+        "Metal": {
+          "precision": 0.9677,
+          "recall": 0.9677,
+          "f1": 0.9677,
+          "support": 62
+        },
+        "Vidro": {
+          "precision": 0.9605,
+          "recall": 0.9733,
+          "f1": 0.9669,
+          "support": 75
+        },
+        "Orgânico/Rejeito": {
+          "precision": 0.7826,
+          "recall": 0.8571,
+          "f1": 0.8182,
+          "support": 21
+        }
+      },
+      "labels": [
+        "Plástico",
+        "Papel",
+        "Metal",
+        "Vidro",
+        "Orgânico/Rejeito"
+      ],
+      "predicted_labels": [
+        "Plástico",
+        "Papel",
+        "Metal",
+        "Vidro",
+        "Orgânico/Rejeito",
+        "Descarte especial"
+      ],
+      "confusion_matrix": [
+        [
+          67,
+          0,
+          0,
+          2,
+          2,
+          1
+        ],
+        [
+          0,
+          144,
+          2,
+          0,
+          2,
+          1
+        ],
+        [
+          0,
+          0,
+          60,
+          0,
+          1,
+          1
+        ],
+        [
+          0,
+          0,
+          0,
+          73,
+          0,
+          2
+        ],
+        [
+          0,
+          1,
+          0,
+          1,
+          18,
+          1
+        ]
+      ],
+      "recognized": 1.0,
+      "mode": "coco + residuos + textura (top)"
+    },
+    "normal": {
+      "accuracy": 0.9182,
+      "macro_f1": 0.8946,
+      "n": 379,
+      "per_class": {
+        "Plástico": {
+          "precision": 0.859,
+          "recall": 0.9306,
+          "f1": 0.8933,
+          "support": 72
+        },
+        "Papel": {
+          "precision": 1.0,
+          "recall": 0.8993,
+          "f1": 0.947,
+          "support": 149
+        },
+        "Metal": {
+          "precision": 0.9375,
+          "recall": 0.9677,
+          "f1": 0.9524,
+          "support": 62
+        },
+        "Vidro": {
+          "precision": 0.9595,
+          "recall": 0.9467,
+          "f1": 0.953,
+          "support": 75
+        },
+        "Orgânico/Rejeito": {
+          "precision": 0.6957,
+          "recall": 0.7619,
+          "f1": 0.7273,
+          "support": 21
+        }
+      },
+      "labels": [
+        "Plástico",
+        "Papel",
+        "Metal",
+        "Vidro",
+        "Orgânico/Rejeito"
+      ],
+      "predicted_labels": [
+        "Plástico",
+        "Papel",
+        "Metal",
+        "Vidro",
+        "Orgânico/Rejeito",
+        "Descarte especial"
+      ],
+      "confusion_matrix": [
+        [
+          67,
+          0,
+          0,
+          3,
+          1,
+          1
+        ],
+        [
+          5,
+          134,
+          4,
+          0,
+          5,
+          1
+        ],
+        [
+          0,
+          0,
+          60,
+          0,
+          1,
+          1
+        ],
+        [
+          2,
+          0,
+          0,
+          71,
+          0,
+          2
+        ],
+        [
+          4,
+          0,
+          0,
+          0,
+          16,
+          1
+        ]
+      ],
+      "recognized": 1.0,
+      "mode": "coco + residuos + textura (top)"
+    }
+  },
+  "cenas": {
+    "precision": 0.6573,
+    "recall": 0.4406,
+    "f1": 0.5276,
+    "found": 0.5203,
+    "category_accuracy": 0.8468,
+    "bins_precision": 0.7822,
+    "bins_recall": 0.6947,
+    "bins_f1": 0.7358,
+    "boxes_per_image": 1.5,
+    "images": 300,
+    "objects": 640,
+    "found_by_category": {
+      "accuracy": 0.8468,
+      "macro_f1": 0.7702,
+      "n": 333,
+      "per_class": {
+        "Plástico": {
+          "precision": 0.8768,
+          "recall": 0.8945,
+          "f1": 0.8856,
+          "support": 199
+        },
+        "Papel": {
+          "precision": 0.8333,
+          "recall": 0.7143,
+          "f1": 0.7692,
+          "support": 49
+        },
+        "Metal": {
+          "precision": 0.8491,
+          "recall": 0.9,
+          "f1": 0.8738,
+          "support": 50
+        },
+        "Vidro": {
+          "precision": 0.9,
+          "recall": 1.0,
+          "f1": 0.9474,
+          "support": 18
+        },
+        "Orgânico/Rejeito": {
+          "precision": 0.4,
+          "recall": 0.3529,
+          "f1": 0.375,
+          "support": 17
+        }
+      },
+      "labels": [
+        "Plástico",
+        "Papel",
+        "Metal",
+        "Vidro",
+        "Orgânico/Rejeito"
+      ],
+      "predicted_labels": [
+        "Plástico",
+        "Papel",
+        "Metal",
+        "Vidro",
+        "Orgânico/Rejeito"
+      ],
+      "confusion_matrix": [
+        [
+          178,
+          6,
+          5,
+          2,
+          8
+        ],
+        [
+          13,
+          35,
+          1,
+          0,
+          0
+        ],
+        [
+          4,
+          0,
+          45,
+          0,
+          1
+        ],
+        [
+          0,
+          0,
+          0,
+          18,
+          0
+        ],
+        [
+          8,
+          1,
+          2,
+          0,
+          6
+        ]
+      ]
+    }
+  }
+}

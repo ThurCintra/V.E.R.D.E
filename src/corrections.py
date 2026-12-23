@@ -231,7 +231,11 @@ def retrain(
     ``lr0=0.0001``: o classificador atual sai do treino com uma taxa bem baixa. Com 15 correções de fotos que ele
     errava, 0.0005 aprendia 12 delas mas derrubava o teste do TrashNet de 92,4% para 87,1% (e era recusado);
     0.0001 aprendeu 10 e subiu o teste para 92,9%.
+
+    Com o classificador top instalado, só a camada final dele é ajustada (``_retrain_top``) e as opções de treino do
+    YOLO não valem.
     """
+    from src import material_top
     from src.evaluate import labeled_images
     from src.train import DATASETS_DIR, train_classifier
 
@@ -239,6 +243,9 @@ def retrain(
     items = store.items()
     if len(items) < MIN_CORRECTIONS:
         raise ValueError(f"Faça pelo menos {MIN_CORRECTIONS} correções antes de treinar (há {len(items)}).")
+    top = material_top.prepare()
+    if top is not None:
+        return _retrain_top(top, items, trashnet_dir, epochs, on_epoch)
     reference, test_dirs, combined = _reference(trashnet_dir)
     train_items, holdout = split_holdout(items)
 
@@ -273,21 +280,29 @@ def retrain(
     check = holdout or items  # sem validação separada, mostra pelo menos o acerto nas próprias correções
     old_corr, new_corr = _category_accuracy(base, check), _category_accuracy(candidate, check)
 
-    if any(new < old - MAX_TEST_DROP for old, new in zip(old_tests, new_tests)):
-        accepted, message = False, "O modelo novo piorou nas fotos de referência; o atual foi mantido."
-    elif holdout and new_corr < old_corr:
-        accepted, message = False, "O modelo novo não acertou mais as suas correções; o atual foi mantido."
-    else:
-        accepted, message = True, "Modelo atualizado com as suas correções."
+    accepted, message = _decide(old_tests, new_tests, old_corr, new_corr, bool(holdout))
+    if accepted:
         user_model = paths.USER_MATERIAL_MODEL
         user_model.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(base, previous_model_path())
         shutil.copyfile(candidate, user_model)
 
+    return _record(accepted, message, old_test, new_test, old_corr, new_corr, len(items), len(holdout))
+
+
+def _decide(old_tests, new_tests, old_corr, new_corr, has_holdout: bool) -> tuple[bool, str]:
+    if any(new < old - MAX_TEST_DROP for old, new in zip(old_tests, new_tests)):
+        return False, "O modelo novo piorou nas fotos de referência; o atual foi mantido."
+    if has_holdout and new_corr < old_corr:
+        return False, "O modelo novo não acertou mais as suas correções; o atual foi mantido."
+    return True, "Modelo atualizado com as suas correções."
+
+
+def _record(accepted, message, old_test, new_test, old_corr, new_corr, used: int, held: int) -> RetrainResult:
     result = RetrainResult(
         accepted, message, round(old_test, 4), round(new_test, 4),
         None if old_corr is None else round(old_corr, 4), None if new_corr is None else round(new_corr, 4),
-        len(items), len(holdout),
+        used, held,
     )
     log = paths.STORAGE_DIR / "retreinos.jsonl"
     log.parent.mkdir(parents=True, exist_ok=True)
@@ -296,12 +311,114 @@ def retrain(
     return result
 
 
+# ---------------------------------------------------------------- classificador top (só a camada final)
+TOP_REPLAY_PER_CLASS = 60  # fotos de referência por classe: a camada final fica presa à atual e precisa de poucas
+
+
+def head_accuracy(head, features: np.ndarray, classes: list[str]) -> float | None:
+    """Acerto da lixeira (não da classe: papel e papelão são a mesma) de uma camada final."""
+    from src.material_classifier import to_categories, top
+    from src.recycling import category_from_name
+
+    if not classes:
+        return None
+    hits = sum(top(to_categories(dict(zip(head.classes, map(float, row)))))[0] == category_from_name(cls).name
+               for row, cls in zip(head.probs(features), classes))
+    return hits / len(classes)
+
+
+def fit_with_corrections(expert, reference: list, corrections: list, tests: list[list], check: list, progress=None):
+    """Ajusta a camada final de ``expert`` com fotos de referência + correções (cada uma também espelhada, e pesando
+    ``REPEAT`` vezes) e mede antes e depois. Todas as listas são de (foto, classe). Devolve
+    (camada nova, acertos antes nos testes, depois, acerto antes nas correções de ``check``, depois)."""
+    from src.material_top import fit_head
+
+    groups = [reference, corrections, *tests, check]
+    total, done = sum(map(len, groups)), 0
+
+    def features(items, mirror=False):
+        nonlocal done
+        parts = []
+        for k in range(0, len(items), 8):
+            images = [cv2.imread(str(p)) for p, _ in items[k:k + 8]]
+            parts.append(expert.features([cv2.flip(i, 1) for i in images] if mirror else images))
+            if not mirror:
+                done += len(images)
+                if progress:
+                    progress(done / total)
+        return np.concatenate(parts) if parts else expert.features([])
+
+    classes = [[c for _, c in g] for g in groups]
+    x_ref, x_corr, mirrored = features(reference), features(corrections), features(corrections, mirror=True)
+    x_tests, x_check = [features(t) for t in tests], features(check)
+    head = fit_head(expert.head, np.concatenate([x_ref, x_corr, mirrored]), classes[0] + classes[1] * 2,
+                    np.concatenate([np.ones(len(x_ref)), np.full(2 * len(x_corr), REPEAT / 2)]))
+    measure = [[head_accuracy(h, x, c) for x, c in zip(x_tests, classes[2:-1])] for h in (expert.head, head)]
+    return head, *measure, head_accuracy(expert.head, x_check, classes[-1]), head_accuracy(head, x_check, classes[-1])
+
+
+def _retrain_top(folder: Path, items: list, trashnet_dir, epochs: int, on_epoch=None) -> RetrainResult:
+    """O re-treino do classificador top. ``epochs`` é só a escala do progresso mostrado na tela: o demorado é passar
+    as fotos pela base (alguns minutos); ajustar a camada final leva segundos."""
+    from src.evaluate import labeled_images
+    from src.material_top import TopTextureExpert, previous_head_path, user_head_path
+
+    reference, test_dirs, combined = _reference(trashnet_dir)
+    train_items, holdout = split_holdout(items)
+    tests = [labeled_images(d) for d in test_dirs]
+    if combined:
+        tests = [_sample(t, TOP_REPLAY_PER_CLASS) for t in tests]
+    expert = TopTextureExpert(folder)
+    head, old_tests, new_tests, old_corr, new_corr = fit_with_corrections(
+        expert, _sample(labeled_images(reference / "train"), TOP_REPLAY_PER_CLASS), train_items, tests,
+        holdout or items, (lambda f: on_epoch(int(f * epochs), epochs)) if on_epoch else None)
+    accepted, message = _decide(old_tests, new_tests, old_corr, new_corr, bool(holdout))
+    if accepted:
+        expert.head.save(previous_head_path())
+        head.save(user_head_path())
+    return _record(accepted, message, old_tests[0], new_tests[0], old_corr, new_corr, len(items), len(holdout))
+
+
+def _restore_top(folder: Path) -> bool:
+    from src.material_top import HEAD, Head, previous_head_path, user_head_path
+
+    if not can_restore():
+        return False
+    previous = Head.load(previous_head_path())
+    if previous.same(Head.load(folder / HEAD)):
+        user_head_path().unlink(missing_ok=True)  # o anterior era o original
+    else:
+        previous.save(user_head_path())
+    previous_head_path().unlink()
+    return True
+
+
+def can_restore() -> bool:
+    """Se há um modelo anterior, do classificador em uso, para voltar."""
+    from src import material_top
+
+    folder = material_top.prepare()
+    if folder is None:
+        return previous_model_path().is_file()
+    previous = material_top.previous_head_path()
+    try:  # a guardada pode ser de outra base (um treino novo do Colab entrou depois)
+        return (previous.is_file()
+                and material_top.Head.load(previous).base_id == material_top.Head.load(folder / material_top.HEAD).base_id)
+    except Exception:
+        return False
+
+
 def previous_model_path() -> Path:
     return paths.STORAGE_DIR / "material_cls.anterior.pt"
 
 
 def restore_previous() -> bool:
     """Volta ao classificador de antes do último re-treino. Devolve se havia o que restaurar."""
+    from src import material_top
+
+    folder = material_top.prepare()
+    if folder is not None:
+        return _restore_top(folder)
     previous = previous_model_path()
     if not previous.is_file():
         return False

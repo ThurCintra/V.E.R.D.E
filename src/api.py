@@ -473,11 +473,11 @@ def create_app(
 
     @api.get("/corrections")
     def corrections_summary():
-        from src.corrections import MIN_CORRECTIONS, CorrectionStore, previous_model_path
+        from src.corrections import MIN_CORRECTIONS, CorrectionStore, can_restore
 
         store = CorrectionStore(paths.CORRECTIONS_DIR)
         return {**store.summary(), "usable": len(store.items()), "minimum": MIN_CORRECTIONS,
-                "can_undo": previous_model_path().is_file()}
+                "can_undo": can_restore()}
 
     def _require_local():
         if paths.PUBLIC:

@@ -39,9 +39,9 @@ from src import accel
 from src.material_classifier import (
     SHAPE_WEIGHT,
     TEXTURE_WEIGHT,
-    LocalTextureExpert,
     ensemble,
     load_texture_expert,
+    open_texture_expert,
     shape_vote,
     top,
 )
@@ -235,7 +235,7 @@ class Detector:
         if material_model == "auto":
             self.texture = load_texture_expert(device)
         else:
-            self.texture = LocalTextureExpert(material_model, device) if material_model else None
+            self.texture = open_texture_expert(material_model, device) if material_model else None
         self._deep_scanner_arg = deep_scanner
         self._scanner = None
         # O modelo do YOLO não pode ser usado por duas threads ao mesmo tempo (duas abas do dashboard, ou a API
@@ -548,12 +548,16 @@ class Detector:
 
     def _track_textures(self, frame: np.ndarray, pairs: list[tuple[Detection, int]]) -> list[tuple[Detection, int]]:
         """Textura por trilha: o material de um objeto não muda de um quadro para o outro, então o especialista
-        olha cada objeto a cada ``TEXTURE_EVERY`` quadros (e na hora em que ele aparece). Entre uma olhada e outra,
+        olha cada objeto a cada ``TEXTURE_EVERY`` quadros (ou ``video_every`` do especialista) e quando ele aparece. Entre uma olhada e outra,
         o voto de textura guardado entra no ensemble com o voto de forma do quadro atual."""
         if not self.texture or self.mode == "rapido":
             return pairs
+        every = getattr(self.texture, "video_every", TEXTURE_EVERY)
         stale = [k for k, (det, tid) in enumerate(pairs) if self._refinable(det) and (
-            tid not in self._textures or self._frame - self._textures[tid][1] >= TEXTURE_EVERY)]
+            tid not in self._textures or self._frame - self._textures[tid][1] >= every)]
+        # Um especialista lento olha poucos por quadro: primeiro os que ainda não viu, depois os vistos há mais tempo
+        stale.sort(key=lambda k: self._textures.get(pairs[k][1], (None, -1))[1])
+        stale = stale[: getattr(self.texture, "video_batch", None)]
         for k, pred in zip(stale, self.texture.predict([crop(frame, pairs[k][0].box) for k in stale])):
             self._textures[pairs[k][1]] = (pred, self._frame)
         return [(self._with_texture(det, self._textures[tid][0]) if self._refinable(det) and tid in self._textures

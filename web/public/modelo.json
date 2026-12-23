@@ -308,5 +308,162 @@
    "data": "2026-10-25",
    "mudanca": "feat: classificador de material treinado (93,9%) e modo lixeira (15% → 94%)"
   }
- ]
+ ],
+ "top": {
+  "classificador": "material_top",
+  "medicoes": [
+   {
+    "conjunto": "TrashNet: um objeto sobre fundo branco, de perto",
+    "modo": "um objeto por foto",
+    "fotos": 379,
+    "acerto": 0.9551,
+    "por_lixeira": {
+     "Plástico": 0.9306,
+     "Papel": 0.9664,
+     "Metal": 0.9677,
+     "Vidro": 0.9733,
+     "Orgânico/Rejeito": 0.8571
+    },
+    "labels": [
+     "Plástico",
+     "Papel",
+     "Metal",
+     "Vidro",
+     "Orgânico/Rejeito"
+    ],
+    "previstos": [
+     "Plástico",
+     "Papel",
+     "Metal",
+     "Vidro",
+     "Orgânico/Rejeito",
+     "Descarte especial"
+    ],
+    "confusao": [
+     [
+      67,
+      0,
+      0,
+      2,
+      2,
+      1
+     ],
+     [
+      0,
+      144,
+      2,
+      0,
+      2,
+      1
+     ],
+     [
+      0,
+      0,
+      60,
+      0,
+      1,
+      1
+     ],
+     [
+      0,
+      0,
+      0,
+      73,
+      0,
+      2
+     ],
+     [
+      0,
+      1,
+      0,
+      1,
+      18,
+      1
+     ]
+    ]
+   },
+   {
+    "conjunto": "TrashNet: um objeto sobre fundo branco, de perto",
+    "modo": "vários objetos (modo normal)",
+    "fotos": 379,
+    "acerto": 0.9182,
+    "por_lixeira": {
+     "Plástico": 0.9306,
+     "Papel": 0.8993,
+     "Metal": 0.9677,
+     "Vidro": 0.9467,
+     "Orgânico/Rejeito": 0.7619
+    },
+    "labels": [
+     "Plástico",
+     "Papel",
+     "Metal",
+     "Vidro",
+     "Orgânico/Rejeito"
+    ],
+    "previstos": [
+     "Plástico",
+     "Papel",
+     "Metal",
+     "Vidro",
+     "Orgânico/Rejeito",
+     "Descarte especial"
+    ],
+    "confusao": [
+     [
+      67,
+      0,
+      0,
+      3,
+      1,
+      1
+     ],
+     [
+      5,
+      134,
+      4,
+      0,
+      5,
+      1
+     ],
+     [
+      0,
+      0,
+      60,
+      0,
+      1,
+      1
+     ],
+     [
+      2,
+      0,
+      0,
+      71,
+      0,
+      2
+     ],
+     [
+      4,
+      0,
+      0,
+      0,
+      16,
+      1
+     ]
+    ]
+   }
+  ],
+  "recortes": {
+   "TrashNet": 0.971,
+   "TrashBox": null,
+   "TACO": 0.8406
+  },
+  "cenas_taco": {
+   "fotos": 300,
+   "objetos": 640,
+   "achados": 0.5203,
+   "acerto_dos_achados": 0.8468
+  },
+  "como_separado": "Fotos de teste separadas antes do treino e nunca usadas nele: 379 do TrashNet e 300 cenas do TACO (640 objetos)."
+ }
 }

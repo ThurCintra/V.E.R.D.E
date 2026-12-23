@@ -10,6 +10,9 @@ datasets/
 *.db
 *.db-*
 models/*.ts
+models/material_top*
+models/.material_top_*
+models/verde_top.zip
 .env
 !models/verde_yoloe.pt
 build/

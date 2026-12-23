@@ -74,7 +74,7 @@ def local_scan(texture_expert, crop: np.ndarray) -> ScanResult:
     justification = (
         f"Análise local de {len(preds)} variações do recorte: {confidence:.0%} {category}"
         + (f", {second_p:.0%} {second}" if second_p >= 0.05 else "")
-        + f". Textura mais parecida com '{material}' do TrashNet."
+        + f". Textura mais parecida com '{material}'."
     )
     return ScanResult(category, material, justification, confidence, "local", probs)
 

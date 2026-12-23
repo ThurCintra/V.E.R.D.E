@@ -54,6 +54,13 @@ def prepare_environment() -> Path:
         dest = models / src.name
         if not dest.exists() or dest.stat().st_size != src.stat().st_size:
             shutil.copy2(src, dest)
+    top = ROOT / "models" / "material_top"  # o classificador top é uma pasta, e só vai no pacote se estava em models/
+    if top.is_dir():
+        for src in top.iterdir():
+            dest = models / top.name / src.name
+            if not dest.exists() or dest.stat().st_size != src.stat().st_size or src.stat().st_mtime > dest.stat().st_mtime:
+                dest.parent.mkdir(exist_ok=True)
+                shutil.copy2(src, dest)
     os.environ.setdefault("WASTE_MODELS_DIR", str(models))
     os.environ.setdefault("WASTE_STORAGE_DIR", str(home / "storage"))
     try:

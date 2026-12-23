@@ -1,3 +1,4 @@
+import os
 import sys
 from pathlib import Path
 
@@ -5,6 +6,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
+os.environ["WASTE_MATERIAL_TOP"] = "0"  # os testes medem o classificador do repositório, mesmo com o top instalado
 
 from scripts.download_model import download  # noqa: E402
 from scripts.prepare_data import copy_sample, fetch_coco_samples, make_conveyor_video, make_synthetic  # noqa: E402

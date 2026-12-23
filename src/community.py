@@ -13,6 +13,10 @@ O ciclo:
    candidato para ``aprovado/`` (e guarda o anterior em ``anterior/``). O site usa ``aprovado/`` na próxima vez que
    o motor carregar. Nada disso faz commit no GitHub.
 
+**Classificador top** (``src/material_top.py``): ``python -m src.community enviar-top`` manda o que está instalado neste
+computador como candidato. A parte grande vai uma vez só para ``bases/<id>/``; o que passa por ``candidato/``,
+``aprovado/`` e ``anterior/`` é a camada final (``cabeca.npz``, uns 40 KB), e é só ela que o treino semanal ajusta.
+
 Sem ``HF_TOKEN`` e os dois repositórios configurados, nada é enviado e o site funciona como antes.
 """
 
@@ -37,6 +41,7 @@ MIN_SESSIONS = 2  # uma correção fora das 2 primeiras opções do modelo só v
 CLASS_FOR_CATEGORY = {"Plástico": "plastic", "Papel": "paper", "Metal": "metal", "Vidro": "glass",
                       "Orgânico/Rejeito": "trash"}
 MODEL_FILE = "material_cls.pt"
+HEAD_FILE = "cabeca.npz"  # a camada final do classificador top
 
 
 def dataset_repo() -> str | None:
@@ -109,15 +114,58 @@ class Uploader:
 
 
 # ---------------------------------------------------------------- site: usar o modelo aprovado
+def _download(name: str, **kwargs) -> Path:
+    from huggingface_hub import hf_hub_download
+
+    return Path(hf_hub_download(model_repo(), name, token=_token(), **kwargs))
+
+
+def _stored(folder: str, **kwargs) -> Path:
+    """O modelo guardado em ``folder`` no repositório: a camada final do top ou, se não houver, o ``.pt``."""
+    from huggingface_hub.errors import EntryNotFoundError, LocalEntryNotFoundError
+
+    try:
+        return _download(f"{folder}/{HEAD_FILE}", **kwargs)
+    except LocalEntryNotFoundError:  # sem internet: não quer dizer que o arquivo não existe
+        raise
+    except EntryNotFoundError:
+        return _download(f"{folder}/{MODEL_FILE}", **kwargs)
+
+
+def _with_base(head: Path) -> Path:
+    """Junta a camada final e a base dela numa pasta pronta para o ``TopTextureExpert``."""
+    from src import material_top
+
+    base_id = material_top.Head.load(head).base_id
+    if not base_id.isalnum():
+        raise ValueError("Camada final com identificador inválido")
+    folder = paths.STORAGE_DIR / "material_top_site" / base_id
+    folder.mkdir(parents=True, exist_ok=True)
+    for name in ("base.xml", "base.bin"):
+        if not (folder / name).is_file():
+            _link_or_copy(_download(f"bases/{base_id}/{name}"), folder / name)
+    shutil.copyfile(head, folder / HEAD_FILE)
+    return folder
+
+
+def _link_or_copy(src: Path, dest: Path) -> None:
+    tmp = dest.with_name(dest.name + ".parte")
+    tmp.unlink(missing_ok=True)
+    try:
+        os.link(src.resolve(), tmp)  # sem ocupar 173 MB duas vezes
+    except OSError:
+        shutil.copyfile(src, tmp)
+    tmp.replace(dest)
+
+
 def approved_model() -> Path | None:
-    """O classificador aprovado (``aprovado/`` no repositório de modelo), baixado e guardado em cache. None se não
-    estiver configurado ou não der para baixar: o site usa o do repositório."""
+    """O classificador aprovado (``aprovado/`` no repositório de modelo), baixado e guardado em cache: a pasta do top
+    ou um ``.pt``. None se não estiver configurado ou não der para baixar: o site usa o do repositório."""
     if not model_repo():
         return None
     try:
-        from huggingface_hub import hf_hub_download
-
-        return Path(hf_hub_download(model_repo(), f"aprovado/{MODEL_FILE}", token=_token()))
+        path = _stored("aprovado")
+        return _with_base(path) if path.name == HEAD_FILE else path
     except Exception as err:
         print(f"Modelo aprovado indisponível, usando o do repositório: {err}")
         return None
@@ -180,6 +228,8 @@ def train(work: Path, epochs: int = 8) -> dict:
     base = approved_model() or paths.MATERIAL_MODEL
     trashnet = prepare_trashnet()
     train_items, holdout = split_holdout(good)
+    if base.is_dir():
+        return _train_top(base, trashnet, train_items, holdout, good, report, work)
     data = work / "dataset"
     for split in ("train", "val"):
         for img, cls in labeled_images(trashnet / split):
@@ -195,33 +245,77 @@ def train(work: Path, epochs: int = 8) -> dict:
 
     test = labeled_images(trashnet / "test")
     check = holdout or good
+    return _finish(report, "aprovado" if base != paths.MATERIAL_MODEL else "repositório",
+                   (_category_accuracy(base, test), _category_accuracy(candidate, test)),
+                   (_category_accuracy(base, check), _category_accuracy(candidate, check)), holdout, candidate, work)
+
+
+def _train_top(base: Path, trashnet: Path, train_items: list, holdout: list, good: list, report: dict, work: Path) -> dict:
+    """O treino semanal com o classificador top aprovado: só a camada final muda."""
+    from src.corrections import TOP_REPLAY_PER_CLASS, _sample, fit_with_corrections
+    from src.evaluate import labeled_images
+    from src.material_top import TopTextureExpert
+
+    head, (old_test,), (new_test,), old_corr, new_corr = fit_with_corrections(
+        TopTextureExpert(base), _sample(labeled_images(trashnet / "train"), TOP_REPLAY_PER_CLASS), train_items,
+        [labeled_images(trashnet / "test")], holdout or good)
+    return _finish(report, "aprovado", (old_test, new_test), (old_corr, new_corr), holdout,
+                   head.save(work / HEAD_FILE), work)
+
+
+def _finish(report: dict, base_name: str, test: tuple, corrections: tuple, holdout: list, candidate: Path, work: Path) -> dict:
+    """Completa o relatório com o antes e o depois e manda o candidato."""
     report.update({
-        "base": "aprovado" if base != paths.MATERIAL_MODEL else "repositório",
-        "trashnet": {"atual": round(_category_accuracy(base, test), 4), "novo": round(_category_accuracy(candidate, test), 4)},
-        "correcoes": {"atual": round(_category_accuracy(base, check), 4),
-                      "novo": round(_category_accuracy(candidate, check), 4), "separadas": len(holdout)},
+        "base": base_name,
+        "trashnet": {"atual": round(test[0], 4), "novo": round(test[1], 4)},
+        "correcoes": {"atual": round(corrections[0], 4), "novo": round(corrections[1], 4), "separadas": len(holdout)},
     })
     t, c = report["trashnet"], report["correcoes"]
     report["recomendado"] = t["novo"] >= t["atual"] - 0.02 and (not holdout or c["novo"] >= c["atual"])
     (work / "relatorio.json").write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
 
-    upload_candidate(work / MODEL_FILE, report, "candidato do treino semanal")
+    upload_candidate(candidate, report, "candidato do treino semanal")
     return report
 
 
 def upload_candidate(model: Path, report: dict, message: str = "candidato") -> None:
     """Manda um modelo e o relatório dele para ``candidato/`` no repositório de modelo (para você aprovar com o
-    workflow *Aprovar o modelo do site*). Usado pelo treino semanal e pelo notebook do Kaggle."""
+    workflow *Aprovar o modelo do site*). Usado pelo treino semanal, pelo notebook do Kaggle e por ``send_top``.
+    ``model``: um ``.pt`` ou a camada final do top (``cabeca.npz``); o relatório diz qual (``arquivo``)."""
     from huggingface_hub import HfApi
 
     api = HfApi(token=_token())
     api.create_repo(model_repo(), repo_type="model", private=True, exist_ok=True)
-    api.upload_file(path_or_fileobj=str(model), path_in_repo=f"candidato/{MODEL_FILE}", repo_id=model_repo(),
+    name = HEAD_FILE if Path(model).suffix == ".npz" else MODEL_FILE
+    report = {**report, "arquivo": name}
+    api.upload_file(path_or_fileobj=str(model), path_in_repo=f"candidato/{name}", repo_id=model_repo(),
                     commit_message=message)
     api.upload_file(path_or_fileobj=json.dumps(report, ensure_ascii=False, indent=2).encode("utf-8"),
                     path_in_repo="candidato/relatorio.json", repo_id=model_repo(), commit_message=message)
     if "ts" in report and "trashnet" in report:
         _historico(api, report, "pendente")
+
+
+def send_top() -> str:
+    """Manda o classificador top instalado neste computador como candidato: a base (só se ainda não estiver lá) e a
+    camada final original, sem os ajustes feitos com as correções deste computador."""
+    from huggingface_hub import HfApi
+
+    from src import material_top
+
+    folder = material_top.prepare()
+    if folder is None:
+        raise SystemExit("O classificador top não está instalado em models/.")
+    base_id = material_top.Head.load(folder / material_top.HEAD).base_id
+    api = HfApi(token=_token())
+    api.create_repo(model_repo(), repo_type="model", private=True, exist_ok=True)
+    for name in ("base.bin", "base.xml"):
+        if not api.file_exists(model_repo(), f"bases/{base_id}/{name}"):
+            api.upload_file(path_or_fileobj=str(folder / name), path_in_repo=f"bases/{base_id}/{name}",
+                            repo_id=model_repo(), commit_message="base do classificador top")
+    upload_candidate(folder / material_top.HEAD, {"origem": "treino top (Colab)", "base_id": base_id},
+                     "candidato do treino top")
+    return "Enviado como candidato. Para pôr no site, rode o workflow Aprovar o modelo do site."
 
 
 def _historico(api, report: dict, decisao: str) -> None:
@@ -252,23 +346,31 @@ def historico(limite: int = 30) -> list[dict]:
 
 def approve() -> str:
     """Copia ``candidato/`` para ``aprovado/`` e guarda o aprovado de antes em ``anterior/``."""
-    from huggingface_hub import HfApi, hf_hub_download
+    from huggingface_hub import HfApi
 
     api = HfApi(token=_token())
-    candidate = hf_hub_download(model_repo(), f"candidato/{MODEL_FILE}", token=_token(), force_download=True)
+    report = json.loads(_download("candidato/relatorio.json", force_download=True).read_text(encoding="utf-8"))
+    name = report.get("arquivo", MODEL_FILE)  # os candidatos antigos, sem o campo, são sempre .pt
+    if name not in (MODEL_FILE, HEAD_FILE):
+        raise ValueError(f"Candidato de tipo desconhecido: {name}")
+    candidate = _download(f"candidato/{name}", force_download=True)
     try:  # o histórico passa de "pendente" para "aprovado"
-        report = json.loads(Path(hf_hub_download(model_repo(), "candidato/relatorio.json", token=_token(),
-                                                 force_download=True)).read_text(encoding="utf-8"))
         if "ts" in report and "trashnet" in report:
             _historico(api, report, "aprovado")
     except Exception as err:
         print(f"Não deu para atualizar o histórico: {err}")
-    previous = approved_model()
+    try:
+        previous = _stored("aprovado")
+    except Exception as err:  # o primeiro modelo aprovado
+        print(f"Sem modelo aprovado anterior: {err}")
+        previous = None
     if previous is not None:
-        api.upload_file(path_or_fileobj=str(previous), path_in_repo=f"anterior/{MODEL_FILE}", repo_id=model_repo(),
+        api.upload_file(path_or_fileobj=str(previous), path_in_repo=f"anterior/{previous.name}", repo_id=model_repo(),
                         commit_message="modelo aprovado anterior")
-    api.upload_file(path_or_fileobj=candidate, path_in_repo=f"aprovado/{MODEL_FILE}", repo_id=model_repo(),
+    api.upload_file(path_or_fileobj=str(candidate), path_in_repo=f"aprovado/{name}", repo_id=model_repo(),
                     commit_message="candidato aprovado")
+    if previous is not None and previous.name != name:  # trocou de tipo: só pode haver um em aprovado/
+        api.delete_file(f"aprovado/{previous.name}", repo_id=model_repo(), commit_message="substituído pelo candidato")
     return "Candidato aprovado: o site passa a usá-lo na próxima vez que o motor carregar."
 
 
@@ -293,11 +395,15 @@ def main(argv: list[str] | None = None) -> None:
     tr.add_argument("--pasta", default=str(paths.ROOT / "datasets" / "comunidade"))
     tr.add_argument("--epocas", type=int, default=8)
     sub.add_parser("aprovar", help="põe o candidato em uso no site")
+    sub.add_parser("enviar-top", help="manda o classificador top deste computador como candidato")
     args = parser.parse_args(argv)
     if not (_token() and dataset_repo() and model_repo()):
         raise SystemExit("Defina HF_TOKEN, HF_DATASET_REPO e HF_MODEL_REPO.")
     if args.what == "aprovar":
         print(approve())
+        return
+    if args.what == "enviar-top":
+        print(send_top())
         return
     report = train(Path(args.pasta), args.epocas)
     text = summary_markdown(report)

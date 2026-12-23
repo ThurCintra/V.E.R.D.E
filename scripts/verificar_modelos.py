@@ -85,6 +85,17 @@ def _():
     return "✅", f"{model_id}: {', '.join(labels[:8])}"
 
 
+@step("Estágio 2: classificador top (DINOv2)")
+def _():
+    from src import material_top
+
+    folder = material_top.prepare()
+    if folder is None:
+        return "⚠️", "não instalado: ponha o material_top.zip do Colab em models/ (o plano B abaixo é usado)"
+    expert = material_top.TopTextureExpert(folder)
+    return "✅", f"{folder.name}: {', '.join(expert.head.classes)}"
+
+
 @step("Estágio 2 (plano B): especialista de textura local (TrashNet)")
 def _():
     from src.material_classifier import LocalTextureExpert

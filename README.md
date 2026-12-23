@@ -52,6 +52,7 @@ src/
   api.py                 API REST (FastAPI)
 web/                     interface em Next.js (Analisar, Meu impacto, Ensinar); `npm run build` gera web/out
 models/material_cls.pt   classificador de material já treinado (vem no repositório)
+models/material_top/     classificador novo, DINOv2 (fora do Git: veja "Classificador top")
 models/verde_yoloe_openvino_model/  o detector YOLOE exportado para OpenVINO (vem no repositório)
 notebooks/               treino do detector no Google Colab (GPU grátis)
 desktop/                 aplicativo de desktop: lançador, ícone, PyInstaller (VERDE.exe) e instalador (Inno Setup)
@@ -118,7 +119,8 @@ A interface é um site estático em Next.js (`web/`), e toda a inteligência fic
    interface junto, e serve em Render, Railway, Fly.io, um Space do Hugging Face com Docker ou um servidor próprio.
    Defina `WASTE_PUBLIC=1` (modo site público), `WASTE_CORS_ORIGINS` com o endereço do site na Vercel e, para o
    aprendizado com os visitantes, `HF_TOKEN`, `HF_DATASET_REPO` e `HF_MODEL_REPO`. O plano precisa de pelo menos
-   1 GB de memória (o PyTorch e os modelos usam de 800 a 900 MB ao analisar uma foto).
+   1 GB de memória (o PyTorch e os modelos usam de 800 a 900 MB ao analisar uma foto), ou 2 GB com o
+   classificador top (cerca de 1,2 GB).
 2. **A interface, na Vercel:** importe o repositório, com **Root Directory** `web`, e defina
    `NEXT_PUBLIC_API_URL` com o endereço da API. Cada push na `main` atualiza o site.
 
@@ -303,6 +305,34 @@ de material ambíguo (garrafa, copo, pote, vaso, talheres, livro…); comida e e
 COCO. A categoria de cada recorte sai da mistura com o voto do detector (40% forma, 60% textura); um material com
 menos de 60% de certeza fica registrado no campo `material` e o caso vai para revisão.
 
+### Classificador top (DINOv2)
+
+O treino do Colab (`notebooks/treinar_top_colab.ipynb`) gera um classificador maior, que não cabe no Git. Para usar,
+ponha o `material_top.zip` em `models/` e abra o V.E.R.D.E.: ele é convertido para o OpenVINO na primeira vez (precisa do
+`transformers`: `iniciar extras`) e passa a ser o padrão. Sem ele, ou se algo falhar, vale o `material_cls.pt`.
+
+Medido nas mesmas fotos de teste dos *Resultados medidos* (`reports/material_top.json`), com o antigo refeito no mesmo dia:
+
+| Teste | Antigo | Top |
+| --- | --- | --- |
+| Só o classificador, recortes de lixo real (TACO, 640) | 64,8% | **84,1%** |
+| Só o classificador, TrashNet (379 fotos) | 92,1% | **97,1%** |
+| Sistema, um objeto por foto (TrashNet) | 90,2% | **95,5%** |
+| Sistema, modo normal (TrashNet) | 80,7% | **91,8%** |
+| Sistema, 300 cenas do TACO: lixeira certa dos objetos achados | 68,3% | **84,7%** |
+| Sistema, 300 cenas do TACO: objetos achados com a lixeira certa | 35,6% | **44,1%** |
+
+O detector é o mesmo: nas cenas, continua achando só metade dos objetos.
+
+- `WASTE_MATERIAL_TOP=0` volta ao classificador antigo.
+- É mais lento: cerca de 260 ms por objeto num PC sem placa de vídeo, contra 28 ms do antigo. No vídeo, olha um objeto
+  por quadro, para a imagem não travar.
+- Para outro computador, o aplicativo de Windows ou um servidor sem o `transformers`: `python -m src.material_top
+  empacotar` gera `models/verde_top.zip`, já convertido. Lá, instale com `python -m src.material_top instalar
+  verde_top.zip` ou ponha o arquivo em `models/` com o nome `material_top.zip`.
+- **No site público:** `python -m src.community enviar-top` manda o modelo como candidato para o Hugging Face; aprove com
+  o workflow *Aprovar o modelo do site*.
+
 **Modo lixeira (1 item por foto):** numa lixeira com câmera fixa, cada foto tem um resíduo só. Com
 `single_item` ligado (na API ou com `WASTE_SINGLE_ITEM=1`), a foto inteira passa pelo classificador
 e, se ele tiver pelo menos 50% de certeza na categoria (`WASTE_MATERIAL_CONF`), decide a lixeira; o detector só dá a
@@ -444,6 +474,7 @@ bem iluminado e ocupando boa parte da foto continua sendo o que mais acerta.
 | `WASTE_REVIEW_CONF`    | 0.5    | detecções abaixo dessa confiança vão para revisão                       |
 | `WASTE_OPENVINO`       | 1      | 0 = detector pelo PyTorch em vez do OpenVINO                            |
 | `WASTE_OV_PRECISION`   | f32    | `bf16` = mais rápido em Xeon com AMX, com 98 de 99 fotos iguais         |
+| `WASTE_MATERIAL_TOP`   | 1      | 0 = não usa o classificador top (`models/material_top/`), mesmo instalado |
 | `WASTE_HF_MODEL`       | —      | especialista de textura do Hugging Face no lugar do classificador local (não medido) |
 | `WASTE_PUBLIC`         | auto   | 1 = modo site público (no servidor da API do site)                      |
 | `WASTE_LIMITE_POR_MINUTO` | 30 | fotos por minuto por IP em `POST /detect`; 0 = sem limite              |
@@ -467,6 +498,9 @@ minuto por época numa CPU comum (o padrão são 8). Depois, o modelo novo é co
 não piorar**: até 2 pontos de queda no teste do TrashNet (e no do TrashBox, com o dataset combinado) e nenhuma
 queda nas correções separadas para validação (1 em cada 5, a partir de 10 correções). O modelo anterior fica
 guardado (botão **Voltar ao modelo anterior**).
+
+Com o **classificador top**, só a camada final é ajustada, presa à atual, com 60 fotos de referência por classe. O modelo
+anterior também fica guardado, e a camada ajustada fica em `storage/material_top_cabeca.npz`.
 
 Os recortes ficam em `storage/corrections/` e o modelo re-treinado em `storage/material_cls.pt`, fora do Git:
 o `git pull` nunca apaga o que você ensinou.

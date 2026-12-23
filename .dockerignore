@@ -8,5 +8,6 @@ storage
 models/*.pt
 !models/material_cls.pt
 !models/verde_yoloe.pt
+models/*.zip
 build
 dist

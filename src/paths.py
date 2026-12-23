@@ -15,6 +15,7 @@ DATA_DIR = ROOT / "data"
 DEFAULT_MODEL = MODELS_DIR / "yolov8s.pt"  # o yolov8n (mais rápido) acha bem menos objetos em pilhas de lixo
 CUSTOM_MODEL = MODELS_DIR / "waste_detector.pt"  # detector de resíduos, gerado por src/train.py
 MATERIAL_MODEL = MODELS_DIR / "material_cls.pt"  # classificador de material (TrashNet), idem
+MATERIAL_TOP = MODELS_DIR / "material_top"  # classificador novo (DINOv2, src/material_top.py): uma pasta, fora do Git
 TACO_DETECTOR = MODELS_DIR / "residuos_taco.pt"  # detector de uma classe só ("residuo"), treinado nas cenas do TACO
 STORAGE_DIR = Path(os.environ.get("WASTE_STORAGE_DIR", ROOT / "storage"))  # dados do usuário, fora do Git
 USER_MATERIAL_MODEL = STORAGE_DIR / "material_cls.pt"  # classificador re-treinado com as correções do usuário
@@ -28,5 +29,6 @@ DESKTOP_APP_URL = "https://github.com/ThurCintra/V.E.R.D.E/releases/latest"  # i
 
 
 def active_material_model() -> Path:
-    """O classificador em uso: o re-treinado pelo usuário, se existir; senão o que vem no repositório."""
+    """O classificador ``.pt`` em uso: o re-treinado pelo usuário, se existir; senão o que vem no repositório. O
+    classificador top (``MATERIAL_TOP``), se estiver instalado, é usado no lugar dele."""
     return USER_MATERIAL_MODEL if USER_MATERIAL_MODEL.is_file() else MATERIAL_MODEL
